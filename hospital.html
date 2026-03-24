@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>DigiHealth — Hospital Dashboard</title>
+  <link rel="stylesheet" href="styles.css"/>
+</head>
+<body class="role-hospital">
+<nav class="navbar">
+  <div class="logo">
+    <div class="logo-icon" style="background:linear-gradient(135deg,#F59E0B,#EF4444);">🏥</div>
+    <span class="logo-text">DigiHealth</span>
+  </div>
+  <div class="nav-right">
+    <div class="user-pill">
+      <div class="user-avatar" style="background:linear-gradient(135deg,#F59E0B,#EF4444);" id="nav-avatar">H</div>
+      <span id="nav-name">Hospital</span>
+      <span class="badge badge-warning">Hospital</span>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="logout()">🚪 Logout</button>
+  </div>
+</nav>
+
+<div class="dashboard-layout">
+  <aside class="sidebar">
+    <div class="sidebar-section">Overview</div>
+    <div class="nav-item active" onclick="showSection('dashboard')" id="nav-dashboard"><span class="nav-icon">🏠</span>Dashboard</div>
+    <div class="sidebar-section">Staff</div>
+    <div class="nav-item" onclick="showSection('doctors')" id="nav-doctors"><span class="nav-icon">👨‍⚕️</span>Doctors</div>
+    <div class="nav-item" onclick="showSection('add-doctor')" id="nav-add-doctor"><span class="nav-icon">➕</span>Add Doctor</div>
+    <div class="sidebar-section">Patients</div>
+    <div class="nav-item" onclick="showSection('patients')" id="nav-patients"><span class="nav-icon">👥</span>All Patients</div>
+    <div class="sidebar-section">Appointments</div>
+    <div class="nav-item" onclick="showSection('appointments')" id="nav-appointments"><span class="nav-icon">📅</span>Appointments</div>
+    <div class="sidebar-section">Analytics</div>
+    <div class="nav-item" onclick="showSection('analytics')" id="nav-analytics"><span class="nav-icon">📊</span>Analytics</div>
+    <div class="sidebar-section">Settings</div>
+    <div class="nav-item" onclick="showSection('profile')" id="nav-profile"><span class="nav-icon">⚙️</span>Hospital Info</div>
+  </aside>
+
+  <main class="main-content">
+    <!-- Dashboard -->
+    <div class="section-panel active" id="section-dashboard">
+      <div class="page-header">
+        <h2>🏥 <span id="hosp-name">Hospital</span> Portal</h2>
+        <p id="hosp-subtitle">Hospital management overview</p>
+      </div>
+      <div class="grid-4 mb-24" id="stats-grid"></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="flex-b mb-16">
+            <h3 style="font-size:1rem;">👨‍⚕️ Recent Doctors</h3>
+            <button class="btn btn-primary btn-xs" onclick="showSection('add-doctor')">➕ Add</button>
+          </div>
+          <div id="recent-doctors"></div>
+        </div>
+        <div class="card">
+          <h3 style="font-size:1rem;margin-bottom:14px;">📅 Recent Appointments</h3>
+          <div id="recent-appts"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Doctors List -->
+    <div class="section-panel" id="section-doctors">
+      <div class="page-header flex-b">
+        <div><h2>👨‍⚕️ Our Doctors</h2><p>Medical staff registered at your hospital</p></div>
+        <button class="btn btn-primary btn-sm" onclick="showSection('add-doctor')">➕ Add Doctor</button>
+      </div>
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="doctor-search" placeholder="Search by name or specialization..." oninput="renderDoctors()"/>
+      </div>
+      <div id="doctors-grid" class="grid-2"></div>
+    </div>
+
+    <!-- Add Doctor -->
+    <div class="section-panel" id="section-add-doctor">
+      <div class="page-header">
+        <h2>➕ Add New Doctor</h2>
+        <p>Register a new doctor to your hospital</p>
+      </div>
+      <div class="card" style="max-width:560px;">
+        <form id="add-doctor-form" onsubmit="addDoctor(event)">
+          <div class="form-row">
+            <div class="form-group" style="margin-bottom:0">
+              <label>Full Name</label>
+              <div class="input-group"><span class="icon">👤</span>
+                <input type="text" id="doc-name" placeholder="Dr. Full Name" required/>
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom:0">
+              <label>Phone Number</label>
+              <div class="input-group"><span class="icon">📱</span>
+                <input type="tel" id="doc-phone" placeholder="10-digit number" maxlength="10" required/>
+              </div>
+            </div>
+          </div>
+          <div class="form-group mt-16">
+            <label>Specialization</label>
+            <select id="doc-spec" required>
+              <option value="">Select specialization</option>
+              <option>Cardiology</option><option>Neurology</option><option>Orthopedics</option>
+              <option>Pediatrics</option><option>Dermatology</option><option>ENT</option>
+              <option>Oncology</option><option>Gynecology</option><option>General Medicine</option>
+              <option>Psychiatry</option><option>Ophthalmology</option><option>Urology</option>
+              <option>Endocrinology</option><option>Gastroenterology</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Qualification</label>
+            <input type="text" id="doc-qual" placeholder="e.g. MBBS, MD Cardiology"/>
+          </div>
+          <div class="form-group">
+            <label>Time Slots <span class="text-xs muted">(press Enter to add)</span></label>
+            <div class="tags-input-container" id="slots-container">
+              <input type="text" class="tags-input" id="slots-input" placeholder="e.g. 09:00 AM"/>
+            </div>
+            <div style="font-size:.75rem;color:var(--text-s);margin-top:4px;">
+              Quick add: 
+              <span style="cursor:pointer;color:var(--primary);" onclick="addSlotQuick('09:00 AM')">09:00 AM</span> ·
+              <span style="cursor:pointer;color:var(--primary);" onclick="addSlotQuick('10:00 AM')">10:00 AM</span> ·
+              <span style="cursor:pointer;color:var(--primary);" onclick="addSlotQuick('11:00 AM')">11:00 AM</span> ·
+              <span style="cursor:pointer;color:var(--primary);" onclick="addSlotQuick('02:00 PM')">02:00 PM</span> ·
+              <span style="cursor:pointer;color:var(--primary);" onclick="addSlotQuick('04:00 PM')">04:00 PM</span>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-gradient btn-full">👨‍⚕️ Add Doctor</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Patients -->
+    <div class="section-panel" id="section-patients">
+      <div class="page-header"><h2>👥 All Patients</h2><p>Patients who have visited your hospital</p></div>
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="hosp-patient-search" placeholder="Search patients..." oninput="renderHospPatients()"/>
+      </div>
+      <div id="hosp-patients-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+    </div>
+
+    <!-- Appointments -->
+    <div class="section-panel" id="section-appointments">
+      <div class="page-header"><h2>📅 All Appointments</h2></div>
+      <div id="hosp-appts-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+    </div>
+
+    <!-- Analytics -->
+    <div class="section-panel" id="section-analytics">
+      <div class="page-header"><h2>📊 Analytics Overview</h2><p>Hospital performance metrics</p></div>
+      <div id="analytics-content"></div>
+    </div>
+
+    <!-- Profile -->
+    <div class="section-panel" id="section-profile">
+      <div class="page-header"><h2>⚙️ Hospital Information</h2></div>
+      <div class="card" style="max-width:520px;" id="hosp-profile-content"></div>
+    </div>
+  </main>
+</div>
+
+<div id="toast-container"></div>
+<script src="data.js"></script>
+<script>
+const user = requireLogin('hospital');
+if (!user) throw new Error('redirect');
+
+document.getElementById('nav-name').textContent = user.name;
+document.getElementById('nav-avatar').textContent = user.name[0];
+document.getElementById('hosp-name').textContent = user.name;
+document.getElementById('hosp-subtitle').textContent = (user.address||'') + (user.address?' · ':'') + 'Hospital Portal';
+
+function logout(){clearCurrentUser();showToast('Logged out 👋','info');setTimeout(()=>window.location.href='index.html',700);}
+
+function showSection(id){
+  document.querySelectorAll('.section-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.sidebar .nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('section-'+id).classList.add('active');
+  document.getElementById('nav-'+id)?.classList.add('active');
+  if(id==='dashboard')renderDashboard();
+  if(id==='doctors')renderDoctors();
+  if(id==='patients')renderHospPatients();
+  if(id==='appointments')renderHospAppts();
+  if(id==='analytics')renderAnalytics();
+  if(id==='profile')renderHospProfile();
+}
+
+function sb(s){return{pending:'warning',confirmed:'success',completed:'info',cancelled:'danger'}[s]||'info';}
+
+function renderDashboard(){
+  const myDocs=getDoctors().filter(d=>d.hospitalId===user.id);
+  const myAppts=getAppointments().filter(a=>a.hospitalId===user.id);
+  const myPtids=[...new Set(myAppts.map(a=>a.patientId))];
+  const myQ=getQueue().filter(q=>myDocs.some(d=>d.id===q.doctorId)&&q.status==='waiting');
+  const stats=[
+    {l:'Total Doctors',v:myDocs.length,i:'👨‍⚕️',c:'#F59E0B'},
+    {l:'Total Patients',v:myPtids.length,i:'👥',c:'#6C63FF'},
+    {l:'Appointments',v:myAppts.length,i:'📅',c:'#3ECFCF'},
+    {l:'In Queue',v:myQ.length,i:'🎯',c:'#22C55E'},
+  ];
+  document.getElementById('stats-grid').innerHTML=stats.map(s=>`
+    <div class="stat-card animate-fadeIn">
+      <div class="stat-icon" style="background:${s.c}22;color:${s.c}">${s.i}</div>
+      <div class="stat-value" style="color:${s.c}">${s.v}</div>
+      <div class="stat-label">${s.l}</div>
+    </div>`).join('');
+  document.getElementById('recent-doctors').innerHTML=myDocs.slice(-4).reverse().map(d=>`
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+      <div class="doctor-avatar" style="width:34px;height:34px;border-radius:8px;font-size:.9rem;background:linear-gradient(135deg,#F59E0B,#EF4444);">${d.name[0]}</div>
+      <div style="flex:1;">
+        <div style="font-size:.88rem;font-weight:600;">${d.name}</div>
+        <div class="text-xs muted">${d.specialization}</div>
+      </div>
+    </div>`).join('')||'<p class="muted text-sm">No doctors yet</p>';
+  document.getElementById('recent-appts').innerHTML=myAppts.slice(-4).reverse().map(a=>`
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+      <div style="flex:1;">
+        <div style="font-size:.88rem;font-weight:600;">${a.patientName}</div>
+        <div class="text-xs muted">${a.doctorName} · ${a.date}</div>
+      </div>
+      <span class="badge badge-${sb(a.status)}">${a.status}</span>
+    </div>`).join('')||'<p class="muted text-sm">No appointments</p>';
+}
+
+function renderDoctors(){
+  const q=document.getElementById('doctor-search').value.toLowerCase();
+  let docs=getDoctors().filter(d=>d.hospitalId===user.id);
+  if(q)docs=docs.filter(d=>d.name.toLowerCase().includes(q)||d.specialization.toLowerCase().includes(q));
+  const grid=document.getElementById('doctors-grid');
+  if(!docs.length){grid.innerHTML=`<div class="empty-state" style="grid-column:1/-1;"><div class="empty-icon">👨‍⚕️</div><h4>No doctors yet</h4><p>Add your first doctor</p><button class="btn btn-primary btn-sm mt-16" onclick="showSection('add-doctor')">➕ Add Doctor</button></div>`;return;}
+  grid.innerHTML=docs.map(d=>{
+    const apptCount=getAppointments().filter(a=>a.doctorId===d.id).length;
+    return`<div class="doctor-card animate-fadeIn">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+        <div class="doctor-avatar">${d.name[0]}</div>
+        <div>
+          <div style="font-weight:700;">${d.name}</div>
+          <div class="text-sm muted">${d.specialization}</div>
+        </div>
+        <button class="btn btn-danger btn-xs" style="margin-left:auto;" onclick="removeDoctor('${d.id}')">🗑️</button>
+      </div>
+      <div class="flex gap-8 mb-16" style="flex-wrap:wrap;">
+        <span class="badge badge-accent">${d.specialization}</span>
+        ${d.qualification?`<span class="badge badge-info">${d.qualification}</span>`:''}
+      </div>
+      <div class="text-xs muted" style="margin-bottom:8px;">📱 ${d.phone}</div>
+      <div class="text-xs muted" style="margin-bottom:8px;">📅 ${apptCount} appointment(s)</div>
+      <div class="time-slots">${(d.timeSlots||[]).map(s=>`<div class="time-slot selected" style="cursor:default;font-size:.7rem;">${s}</div>`).join('')}</div>
+    </div>`;
+  }).join('');
+}
+
+function removeDoctor(id){
+  if(!confirm('Remove this doctor?'))return;
+  const docs=getDoctors().filter(d=>d.id!==id);saveDoctors(docs);
+  renderDoctors();renderDashboard();showToast('Doctor removed','warning');
+}
+
+// ── Time Slots Tags Input ───────────────────────────────────
+const docSlots=[];
+document.getElementById('slots-input')?.addEventListener('keydown',function(e){
+  if(e.key==='Enter'){e.preventDefault();addSlot(this.value.trim());this.value='';}
+});
+function addSlot(val){
+  if(!val||docSlots.includes(val))return;
+  docSlots.push(val);
+  const tag=document.createElement('div');tag.className='tag';tag.dataset.val=val;
+  tag.innerHTML=`${val}<span class="remove" onclick="removeSlot('${val}',this)">✕</span>`;
+  document.getElementById('slots-container').insertBefore(tag,document.getElementById('slots-input'));
+}
+function addSlotQuick(val){addSlot(val);}
+function removeSlot(val,el){const i=docSlots.indexOf(val);if(i>-1)docSlots.splice(i,1);el.closest('.tag').remove();}
+
+function addDoctor(e){
+  e.preventDefault();
+  const name=document.getElementById('doc-name').value.trim();
+  const phone=document.getElementById('doc-phone').value.trim();
+  const spec=document.getElementById('doc-spec').value;
+  const qual=document.getElementById('doc-qual').value.trim();
+  if(phone.length!==10){showToast('Enter valid 10-digit phone','error');return;}
+  const existing=getDoctors().find(d=>d.phone===phone);
+  if(existing){showToast('A doctor with this phone already exists','error');return;}
+  const doctors=getDoctors();
+  doctors.push({
+    id:'D'+Date.now(),name,phone,specialization:spec,qualification:qual,
+    hospitalId:user.id,hospitalName:user.name,
+    timeSlots:[...docSlots]
+  });
+  saveDoctors(doctors);
+  document.getElementById('add-doctor-form').reset();
+  docSlots.length=0;
+  document.querySelectorAll('#slots-container .tag').forEach(t=>t.remove());
+  showToast('Doctor added 👨‍⚕️ '+name,'success');
+  setTimeout(()=>showSection('doctors'),600);
+}
+
+function renderHospPatients(){
+  const q=document.getElementById('hosp-patient-search').value.toLowerCase();
+  const myAppts=getAppointments().filter(a=>a.hospitalId===user.id);
+  const pids=[...new Set(myAppts.map(a=>a.patientId))];
+  let pts=getPatients().filter(p=>pids.includes(p.id));
+  if(q)pts=pts.filter(p=>p.name.toLowerCase().includes(q)||p.phone.includes(q));
+  const el=document.getElementById('hosp-patients-list');
+  if(!pts.length){el.innerHTML=`<div class="empty-state"><div class="empty-icon">👥</div><h4>No patients yet</h4></div>`;return;}
+  el.innerHTML=pts.map(p=>{
+    const rc=getRecords().filter(r=>r.patientId===p.id).length;
+    const ac=getAppointments().filter(a=>a.patientId===p.id&&a.hospitalId===user.id).length;
+    return`<div class="card card-sm animate-fadeIn" style="display:flex;align-items:center;gap:16px;">
+      <div class="doctor-avatar" style="background:linear-gradient(135deg,#6C63FF,#3ECFCF);">${p.name[0]}</div>
+      <div style="flex:1;">
+        <div style="font-weight:700;">${p.name}</div>
+        <div class="text-sm muted">📱 ${p.phone}${p.bloodGroup?' · 🩸 '+p.bloodGroup:''}</div>
+        <div class="text-sm muted">📋 ${rc} records · 📅 ${ac} appointment(s)</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderHospAppts(){
+  const appts=getAppointments().filter(a=>a.hospitalId===user.id).sort((a,b)=>b.date.localeCompare(a.date));
+  const el=document.getElementById('hosp-appts-list');
+  if(!appts.length){el.innerHTML=`<div class="empty-state"><div class="empty-icon">📅</div><h4>No appointments</h4></div>`;return;}
+  el.innerHTML=appts.map(a=>`
+    <div class="appt-card animate-fadeIn">
+      <div class="appt-header">
+        <div><strong>${a.patientName}</strong><span class="muted text-sm"> → ${a.doctorName}</span></div>
+        <span class="badge badge-${sb(a.status)}">${a.status}</span>
+      </div>
+      <div class="appt-info">📅 ${a.date} · 🕐 ${a.timeSlot}</div>
+      ${a.attachedRecords?.length?`<div class="appt-info">📎 ${a.attachedRecords.length} record(s)</div>`:''}
+    </div>`).join('');
+}
+
+function renderAnalytics(){
+  const myDocs=getDoctors().filter(d=>d.hospitalId===user.id);
+  const myAppts=getAppointments().filter(a=>a.hospitalId===user.id);
+  const pids=[...new Set(myAppts.map(a=>a.patientId))];
+  const completed=myAppts.filter(a=>a.status==='completed').length;
+  const rate=myAppts.length>0?Math.round(completed/myAppts.length*100):0;
+
+  // Per-doctor stats
+  const docStats=myDocs.map(d=>{
+    const dc=myAppts.filter(a=>a.doctorId===d.id).length;
+    const pct=myAppts.length>0?Math.round(dc/myAppts.length*100):0;
+    return{name:d.name,spec:d.specialization,count:dc,pct};
+  }).sort((a,b)=>b.count-a.count);
+
+  document.getElementById('analytics-content').innerHTML=`
+    <div class="grid-4 mb-24">
+      ${[
+        {l:'Total Doctors',v:myDocs.length,i:'👨‍⚕️',c:'#F59E0B'},
+        {l:'Total Patients',v:pids.length,i:'👥',c:'#6C63FF'},
+        {l:'Total Appointments',v:myAppts.length,i:'📅',c:'#3ECFCF'},
+        {l:'Completion Rate',v:rate+'%',i:'✅',c:'#22C55E'},
+      ].map(s=>`<div class="stat-card animate-fadeIn">
+        <div class="stat-icon" style="background:${s.c}22;color:${s.c}">${s.i}</div>
+        <div class="stat-value" style="color:${s.c}">${s.v}</div>
+        <div class="stat-label">${s.l}</div>
+      </div>`).join('')}
+    </div>
+    <div class="card">
+      <h3 style="font-size:1rem;margin-bottom:16px;">📊 Doctor-wise Appointment Load</h3>
+      ${docStats.length?docStats.map(d=>`
+        <div style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;font-size:.88rem;margin-bottom:6px;">
+            <span style="font-weight:600;">${d.name} <span class="muted">(${d.spec})</span></span>
+            <span style="color:var(--primary);">${d.count} appts (${d.pct}%)</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width:${d.pct}%;background:var(--primary-g)"></div>
+          </div>
+        </div>`).join(''):'<p class="muted text-sm">No data yet</p>'}
+    </div>`;
+}
+
+function renderHospProfile(){
+  document.getElementById('hosp-profile-content').innerHTML=`
+    <div style="text-align:center;margin-bottom:24px;">
+      <div style="width:72px;height:72px;border-radius:20px;font-size:2rem;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#F59E0B,#EF4444);margin:0 auto 12px;">🏥</div>
+      <h3>${user.name}</h3>
+      <p class="muted">${user.address||'No address set'}</p>
+    </div>
+    <div style="display:flex;flex-direction:column;">
+      ${[['📱 Phone',user.phone],['🏥 Name',user.name],['📍 Address',user.address||'—'],['🆔 Hospital ID',user.id]].map(([l,v])=>`
+        <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);">
+          <span class="muted">${l}</span><strong>${v}</strong>
+        </div>`).join('')}
+    </div>
+    ${user.specialties?.length?`
+      <div class="mt-16">
+        <h4 style="font-size:.9rem;margin-bottom:8px;">🏷️ Specialties</h4>
+        <div class="flex gap-8" style="flex-wrap:wrap;">${user.specialties.map(s=>`<span class="badge badge-accent">${s}</span>`).join('')}</div>
+      </div>`:''}`;
+}
+
+function showToast(msg,type='info'){
+  const icons={success:'✅',error:'❌',info:'ℹ️',warning:'⚠️'};
+  const t=document.createElement('div');t.className=`toast ${type}`;
+  t.innerHTML=`<span>${icons[type]}</span><span>${msg}</span>`;
+  document.getElementById('toast-container').appendChild(t);
+  requestAnimationFrame(()=>t.classList.add('show'));
+  setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),400);},3500);
+}
+
+renderDashboard();
+</script>
+</body>
+</html>

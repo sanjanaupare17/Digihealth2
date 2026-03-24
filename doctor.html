@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>DigiHealth — Doctor Dashboard</title>
+  <link rel="stylesheet" href="styles.css"/>
+  <style>
+    .modal-rec-image { width:100%;max-height:220px;object-fit:contain;border-radius:8px;border:1px solid var(--border);margin:10px 0; }
+    .modal-ai-box { background:linear-gradient(135deg,rgba(62,207,207,.08),rgba(108,99,255,.06));border:1px solid var(--border2);border-radius:8px;padding:12px;margin-top:8px; }
+    .modal-ai-label { font-size:.72rem;color:var(--accent);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px; }
+    .doc-search-count { font-size:.75rem;color:var(--text-s);margin-bottom:10px; }
+  </style>
+</head>
+<body class="role-doctor">
+<nav class="navbar">
+  <div class="logo">
+    <div class="logo-icon" style="background:linear-gradient(135deg,#3ECFCF,#6C63FF);">🩺</div>
+    <span class="logo-text">DigiHealth</span>
+  </div>
+  <div class="nav-right">
+    <div class="user-pill">
+      <div class="user-avatar" style="background:linear-gradient(135deg,#3ECFCF,#6C63FF);" id="nav-avatar">D</div>
+      <span id="nav-name">Doctor</span>
+      <span class="badge badge-accent">Doctor</span>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="logout()">🚪 Logout</button>
+  </div>
+</nav>
+
+<div class="dashboard-layout">
+  <aside class="sidebar">
+    <div class="sidebar-section">Overview</div>
+    <div class="nav-item active" onclick="showSection('dashboard')" id="nav-dashboard"><span class="nav-icon">🏠</span>Dashboard</div>
+    <div class="sidebar-section">Patients</div>
+    <div class="nav-item" onclick="showSection('patients')" id="nav-patients"><span class="nav-icon">👥</span>My Patients</div>
+    <div class="nav-item" onclick="showSection('scan')" id="nav-scan"><span class="nav-icon">📱</span>Scan / Lookup</div>
+    <div class="sidebar-section">Appointments</div>
+    <div class="nav-item" onclick="showSection('appointments')" id="nav-appointments"><span class="nav-icon">📅</span>Appointments</div>
+    <div class="sidebar-section">Queue</div>
+    <div class="nav-item" onclick="showSection('queue')" id="nav-queue"><span class="nav-icon">🎯</span>Queue Mgmt</div>
+    <div class="sidebar-section">Info</div>
+    <div class="nav-item" onclick="showSection('profile')" id="nav-profile"><span class="nav-icon">👤</span>My Profile</div>
+  </aside>
+
+  <main class="main-content">
+    <!-- Dashboard -->
+    <div class="section-panel active" id="section-dashboard">
+      <div class="page-header">
+        <h2>🩺 Good day, <span id="welcome-name">Doctor</span></h2>
+        <p id="doc-subtitle">Your clinic overview</p>
+      </div>
+      <div class="grid-4 mb-24" id="stats-grid"></div>
+      <div class="grid-2">
+        <div class="card"><h3 style="font-size:1rem;margin-bottom:14px;">📅 Today's Appointments</h3><div id="today-appts"></div></div>
+        <div class="card"><h3 style="font-size:1rem;margin-bottom:14px;">🎯 Current Queue</h3><div id="quick-queue"></div></div>
+      </div>
+    </div>
+
+    <!-- Patients -->
+    <div class="section-panel" id="section-patients">
+      <div class="page-header"><h2>👥 My Patients</h2><p>Patients who have booked with you</p></div>
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="patient-search" placeholder="Search by name, phone, or blood group..." oninput="renderPatients()"/>
+      </div>
+      <div id="doc-search-count" class="doc-search-count"></div>
+      <div id="patients-grid" style="display:flex;flex-direction:column;gap:14px;"></div>
+    </div>
+
+    <!-- Scan -->
+    <div class="section-panel" id="section-scan">
+      <div class="page-header"><h2>📱 Patient Lookup</h2><p>Find patient records by ID or phone</p></div>
+      <div class="card" style="max-width:520px;">
+        <div style="background:var(--bg3);border:2px dashed var(--accent);border-radius:var(--radius);padding:28px;text-align:center;margin-bottom:20px;">
+          <div style="font-size:2.5rem;margin-bottom:8px;" class="animate-float">📷</div>
+          <p style="color:var(--text);">QR Scan Simulation</p>
+          <p class="text-sm muted">Enter Patient ID or phone below</p>
+        </div>
+        <div class="form-group">
+          <label>Patient ID or Phone Number</label>
+          <div class="input-group">
+            <span class="icon">🔍</span>
+            <input type="text" id="scan-input" placeholder="e.g. P001 or 9200000001"/>
+          </div>
+        </div>
+        <button class="btn btn-gradient btn-full" onclick="lookupPatient()">🔍 Lookup Patient</button>
+        <div id="scan-result" style="margin-top:20px;"></div>
+      </div>
+    </div>
+
+    <!-- Appointments -->
+    <div class="section-panel" id="section-appointments">
+      <div class="page-header"><h2>📅 Appointments</h2></div>
+      <div class="tabs">
+        <button class="tab-btn active" onclick="filterAppts(this,'all')">All</button>
+        <button class="tab-btn" onclick="filterAppts(this,'confirmed')">Confirmed</button>
+        <button class="tab-btn" onclick="filterAppts(this,'pending')">Pending</button>
+        <button class="tab-btn" onclick="filterAppts(this,'completed')">Completed</button>
+      </div>
+      <div id="appts-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+    </div>
+
+    <!-- Queue Management -->
+    <div class="section-panel" id="section-queue">
+      <div class="page-header"><h2>🎯 Queue Management</h2><p>Manage patient flow in real-time</p></div>
+      <div id="queue-mgmt"></div>
+    </div>
+
+    <!-- Profile -->
+    <div class="section-panel" id="section-profile">
+      <div class="page-header"><h2>👤 My Profile</h2></div>
+      <div class="card" style="max-width:480px;" id="profile-content"></div>
+    </div>
+  </main>
+</div>
+
+<!-- Patient Modal -->
+<div class="modal-overlay" id="patient-modal">
+  <div class="modal">
+    <div class="modal-title">
+      <span id="modal-title-text">Patient Records</span>
+      <span class="modal-close" onclick="closeModal()">✕</span>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="data.js"></script>
+<script>
+const user = requireLogin('doctor');
+if (!user) throw new Error('redirect');
+
+document.getElementById('nav-name').textContent = user.name;
+document.getElementById('nav-avatar').textContent = user.name[0];
+document.getElementById('welcome-name').textContent = user.name.replace('Dr. ','');
+document.getElementById('doc-subtitle').textContent = user.specialization + ' · ' + user.hospitalName;
+
+function logout(){clearCurrentUser();showToast('Logged out 👋','info');setTimeout(()=>window.location.href='index.html',700);}
+
+function showSection(id){
+  document.querySelectorAll('.section-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.sidebar .nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('section-'+id).classList.add('active');
+  document.getElementById('nav-'+id)?.classList.add('active');
+  if(id==='dashboard')renderDashboard();
+  if(id==='patients')renderPatients();
+  if(id==='appointments')renderAppts();
+  if(id==='queue')renderQueueMgmt();
+  if(id==='profile')renderProfile();
+}
+
+function ti(t){return{'Lab Report':'🧪','Prescription':'💊','Imaging':'🩻','Discharge':'📄','Vaccination':'💉','Other':'📎'}[t]||'📋';}
+function sb(s){return{pending:'warning',confirmed:'success',completed:'info',cancelled:'danger'}[s]||'info';}
+
+function renderDashboard(){
+  const myA=getAppointments().filter(a=>a.doctorId===user.id);
+  const myQ=getQueue().filter(q=>q.doctorId===user.id&&q.status==='waiting');
+  const pids=[...new Set(myA.map(a=>a.patientId))];
+  const stats=[
+    {l:'Total Patients',v:pids.length,i:'👥',c:'#3ECFCF'},
+    {l:'Appointments',v:myA.length,i:'📅',c:'#6C63FF'},
+    {l:'In Queue',v:myQ.length,i:'🎯',c:'#F59E0B'},
+    {l:'Completed',v:myA.filter(a=>a.status==='completed').length,i:'✅',c:'#22C55E'},
+  ];
+  document.getElementById('stats-grid').innerHTML=stats.map(s=>`
+    <div class="stat-card animate-fadeIn">
+      <div class="stat-icon" style="background:${s.c}22;color:${s.c}">${s.i}</div>
+      <div class="stat-value" style="color:${s.c}">${s.v}</div>
+      <div class="stat-label">${s.l}</div>
+    </div>`).join('');
+  const today=new Date().toISOString().split('T')[0];
+  const todayA=myA.filter(a=>a.date===today);
+  document.getElementById('today-appts').innerHTML=todayA.length
+    ?todayA.map(a=>`<div class="appt-card" style="margin-bottom:10px;">
+        <div class="appt-header"><strong>${a.patientName}</strong><span class="badge badge-${sb(a.status)}">${a.status}</span></div>
+        <div class="appt-info">🕐 ${a.timeSlot}</div></div>`).join('')
+    :'<p class="muted text-sm">No appointments today</p>';
+  const qItems=myQ.sort((a,b)=>a.position-b.position).slice(0,5);
+  document.getElementById('quick-queue').innerHTML=qItems.length
+    ?qItems.map(q=>`<div class="queue-item ${q.position===1?'current':''}">
+        <div class="queue-pos" style="${q.position===1?'background:var(--accent);color:#000':''}">${q.position}</div>
+        <span style="font-size:.85rem;">${q.patientName}</span>
+        ${q.position===1?'<span class="badge badge-success" style="margin-left:auto;">🩺 Now</span>':''}</div>`).join('')
+    :'<p class="muted text-sm">Queue is empty</p>';
+}
+
+function renderPatients(){
+  const q=(document.getElementById('patient-search').value||'').toLowerCase().trim();
+  const myA=getAppointments().filter(a=>a.doctorId===user.id);
+  const pids=[...new Set(myA.map(a=>a.patientId))];
+  let pts=getPatients().filter(p=>pids.includes(p.id));
+  if(q)pts=pts.filter(p=>p.name.toLowerCase().includes(q)||p.phone.includes(q)||(p.bloodGroup||'').toLowerCase().includes(q));
+  const countEl=document.getElementById('doc-search-count');
+  countEl.textContent=q?`🔍 ${pts.length} patient${pts.length!==1?'s':''} found for "${q}"` : '';
+  const grid=document.getElementById('patients-grid');
+  if(!pts.length){grid.innerHTML=`<div class="empty-state"><div class="empty-icon">👥</div><h4>${q?'No patients match your search':'No patients yet'}</h4></div>`;return;}
+  grid.innerHTML=pts.map(p=>{
+    const rc=getRecords().filter(r=>r.patientId===p.id).length;
+    const hasImage=getRecords().some(r=>r.patientId===p.id&&r.fileUrl&&r.fileUrl.startsWith('data:image'));
+    return`<div class="card card-sm animate-fadeIn" style="display:flex;align-items:center;gap:16px;">
+      <div class="doctor-avatar" style="background:linear-gradient(135deg,#3ECFCF,#6C63FF);">${p.name[0]}</div>
+      <div style="flex:1;">
+        <div style="font-weight:700;">${p.name}</div>
+        <div class="text-sm muted">📱 ${p.phone}${p.bloodGroup?' · 🩸 '+p.bloodGroup:''}</div>
+        <div class="text-sm muted">📋 ${rc} record(s) ${hasImage?'<span class="badge badge-accent" style="font-size:.65rem;">🩻 Has Images</span>':''}</div>
+      </div>
+      <button class="btn btn-outline btn-xs" onclick="viewPatient('${p.id}')">👁️ View Records</button>
+    </div>`;
+  }).join('');
+}
+
+function viewPatient(pid){
+  const p=getPatients().find(x=>x.id===pid);
+  if(!p)return;
+  const recs=getRecords().filter(r=>r.patientId===pid);
+  const appts=getAppointments().filter(a=>a.patientId===pid&&a.doctorId===user.id);
+  document.getElementById('modal-title-text').textContent='👤 '+p.name;
+  document.getElementById('modal-body').innerHTML=`
+    <div style="background:var(--bg3);border-radius:var(--radius-sm);padding:14px;margin-bottom:16px;display:flex;gap:16px;flex-wrap:wrap;">
+      <div><span class="muted text-sm">Phone</span><br/><strong>${p.phone}</strong></div>
+      ${p.bloodGroup?`<div><span class="muted text-sm">Blood Group</span><br/><strong>${p.bloodGroup}</strong></div>`:''}
+      ${p.age?`<div><span class="muted text-sm">Age</span><br/><strong>${p.age} yrs</strong></div>`:''}
+      <div><span class="muted text-sm">Records</span><br/><strong>${recs.length}</strong></div>
+    </div>
+    <h4 style="font-size:.9rem;margin-bottom:12px;">📋 Health Records (${recs.length})</h4>
+    ${recs.length?recs.map(r=>{
+      const isImage=r.fileUrl&&r.fileUrl.startsWith('data:image');
+      return`<div class="record-card" style="margin-bottom:12px;">
+        <div class="record-header" style="align-items:flex-start;">
+          <div style="flex:1;">
+            <div class="record-title">${ti(r.type)} ${r.title}</div>
+            <div class="record-meta">📅 ${r.date} · <span class="badge badge-primary">${r.type}</span></div>
+          </div>
+          <a href="record-detail.html?id=${r.id}&from=doctor" class="btn btn-ghost btn-xs" style="margin-left:8px;white-space:nowrap;">🔍 Full View</a>
+        </div>
+        ${isImage?`<img src="${r.fileUrl}" class="modal-rec-image" alt="${r.title}" onerror="this.style.display='none'"/>`:
+          (r.fileUrl?`<div style="padding:8px 0;font-size:.8rem;color:var(--text-m);">📎 Document attached</div>`:'')}
+        ${r.extractedText?`<div class="record-excerpt" style="margin-top:8px;">${r.extractedText.substring(0,150)}${r.extractedText.length>150?'...':''}</div>`:''}
+        ${r.summary?`<div class="modal-ai-box"><div class="modal-ai-label">🤖 AI Insight</div><div style="font-size:.82rem;color:var(--text-m);line-height:1.7;">${r.summary}</div></div>`:''}
+        <div class="record-actions" style="margin-top:10px;">
+          <button class="btn btn-outline btn-xs" onclick="docSum('${r.id}',this)">🤖 ${r.summary?'Re-analyze':'Analyze with AI'}</button>
+        </div>
+      </div>`;
+    }).join(''):'<p class="muted text-sm" style="padding:12px 0;">No records uploaded yet for this patient.</p>'}
+    <h4 style="font-size:.9rem;margin:16px 0 10px;">📅 Appointments (${appts.length})</h4>
+    ${appts.map(a=>`<div class="appt-card" style="margin-bottom:8px;">
+      <div class="appt-header"><span>🕐 ${a.timeSlot} · ${a.date}</span><span class="badge badge-${sb(a.status)}">${a.status}</span></div>
+      ${a.attachedRecords?.length?`<div class="appt-info">📎 ${a.attachedRecords.length} record(s) shared</div>`:''}
+      ${a.status!=='completed'?`<button class="btn btn-success btn-xs mt-8" onclick="markDone('${a.id}')">✅ Mark Done</button>`:''}
+    </div>`).join('')||(appts.length===0?'<p class="muted text-sm">No appointments</p>':'')}`;
+  document.getElementById('patient-modal').classList.add('open');
+}
+function closeModal(){document.getElementById('patient-modal').classList.remove('open');}
+
+function markDone(apptId){
+  const appts=getAppointments();const a=appts.find(x=>x.id===apptId);if(a){a.status='completed';saveAppointments(appts);}
+  const q=getQueue().filter(x=>x.appointmentId!==apptId);saveQueue(q);
+  showToast('Marked complete ✅','success');closeModal();renderDashboard();
+}
+
+function docSum(recId,btn){
+  const recs=getRecords();const r=recs.find(x=>x.id===recId);if(!r)return;
+  const fullText=(r.extractedText||'').trim();
+  const title=r.title||'Untitled';
+  const type=r.type||'Other';
+  const date=r.date||'—';
+
+  // Build full plain-text summary (stored)
+  const typeCtx={
+    'Lab Report':  'Laboratory report containing test results and pathology data.',
+    'Imaging':     'Imaging study with visual diagnostic information.',
+    'Prescription':'Prescription outlining treatment plan and medication details.',
+    'Discharge':   'Discharge summary with hospital stay and post-care instructions.',
+    'Vaccination': 'Immunization record confirming vaccine administration.',
+    'Other':       'Medical document indexed for clinical reference.',
+  };
+  const overview=(typeCtx[type]||'Medical record.')+' Record: '+title+'. Date: '+date+'.';
+  r.summary = fullText ? overview+'\n\nFull Content:\n'+fullText : overview;
+  saveRecords(recs);
+
+  // Render structured full-detail HTML into the modal card
+  const card=btn.closest('.record-card');
+  let box=card.querySelector('.modal-ai-box');
+  if(!box){
+    box=document.createElement('div');box.className='modal-ai-box';
+    card.querySelector('.record-actions').before(box);
+  }
+
+  // Parse lines for tabular display
+  const lines = fullText ? fullText.split('\n').map(l=>l.trim()).filter(Boolean) : [];
+  const colonLines = lines.filter(l=>l.includes(':'));
+  let contentHTML='';
+  if(lines.length===0){
+    contentHTML=`<div style="color:var(--text-s);font-style:italic;font-size:.82rem;">No extracted text available for this record.</div>`;
+  } else if(colonLines.length>=3 && colonLines.length===lines.length){
+    // Table layout
+    contentHTML=`<table style="width:100%;border-collapse:collapse;font-size:.82rem;margin-top:4px;">` +
+      lines.map(line=>{
+        const i=line.indexOf(':');
+        const k=line.substring(0,i).trim();
+        const v=line.substring(i+1).trim();
+        return `<tr>
+          <td style="padding:5px 10px;font-weight:600;color:var(--text);border-bottom:1px solid var(--border);white-space:nowrap;vertical-align:top;">${k}</td>
+          <td style="padding:5px 10px;color:var(--text-m);border-bottom:1px solid var(--border);">${v}</td>
+        </tr>`;
+      }).join('') + `</table>`;
+  } else {
+    // Line-by-line
+    contentHTML=lines.map(l=>`<div style="padding:4px 0;border-bottom:1px solid rgba(108,99,255,.1);font-size:.82rem;color:var(--text-m);">${l}</div>`).join('');
+  }
+
+  // Type-specific recommendations
+  const recommendations={
+    'Lab Report':['Compare with previous baseline values.','Consult physician if values are outside reference range.'],
+    'Imaging':['Radiologist review recommended for final diagnosis.','Clinical correlation required before treatment.'],
+    'Prescription':['Ensure patient takes medications as prescribed.','Check for drug interactions and contraindications.'],
+    'Discharge':['Verify follow-up appointments are scheduled.','Confirm home medications are continued as directed.'],
+    'Vaccination':['Monitor for adverse reactions for 24–48h.','Note next dose date if applicable.'],
+    'Other':['Retain for permanent medical record.','Consult specialist for clinical interpretation.'],
+  };
+  const recs2=(recommendations[type]||recommendations['Other']).map(rec=>
+    `<div style="display:flex;gap:8px;font-size:.8rem;color:var(--text-m);padding:3px 0;"><span style="color:var(--success);">✓</span><span>${rec}</span></div>`
+  ).join('');
+
+  box.innerHTML=`
+    <div class="modal-ai-label">🤖 AI Insight — Full Report</div>
+    <div style="padding:10px 12px;">
+      <div style="font-size:.8rem;color:var(--text-m);margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border);">${overview}</div>
+      ${contentHTML ? `<div style="margin-bottom:10px;">${contentHTML}</div>` : ''}
+      <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:.75rem;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">💡 Recommendations</div>
+      ${recs2}
+    </div>`;
+  btn.textContent='🤖 Re-analyze';
+  showToast('AI analysis complete 🤖','success');
+}
+
+function lookupPatient(){
+  const q=document.getElementById('scan-input').value.trim();
+  if(!q){showToast('Enter a patient ID or phone','warning');return;}
+  const p=getPatients().find(x=>x.id===q||x.phone===q);
+  const res=document.getElementById('scan-result');
+  if(!p){res.innerHTML=`<div class="alert alert-danger">❌ Patient not found</div>`;return;}
+  const rc=getRecords().filter(r=>r.patientId===p.id).length;
+  res.innerHTML=`<div class="alert alert-success">✅ Patient found!</div>
+    <div style="background:var(--bg3);border-radius:var(--radius-sm);padding:14px;">
+      <div style="font-weight:700;">${p.name}</div>
+      <div class="text-sm muted">📱 ${p.phone}${p.bloodGroup?' · 🩸 '+p.bloodGroup:''}</div>
+      <div class="text-sm muted">📋 ${rc} record(s)</div>
+      <button class="btn btn-primary btn-sm mt-16" onclick="viewPatient('${p.id}')">👁️ View Full Records</button>
+    </div>`;
+  showToast('Found: '+p.name,'success');
+}
+
+let apptFilter='all';
+function filterAppts(btn,f){apptFilter=f;document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderAppts();}
+function renderAppts(){
+  let a=getAppointments().filter(x=>x.doctorId===user.id);
+  if(apptFilter!=='all')a=a.filter(x=>x.status===apptFilter);
+  a.sort((a,b)=>b.date.localeCompare(a.date));
+  const el=document.getElementById('appts-list');
+  if(!a.length){el.innerHTML=`<div class="empty-state"><div class="empty-icon">📅</div><h4>No appointments</h4></div>`;return;}
+  el.innerHTML=a.map(x=>`<div class="appt-card animate-fadeIn">
+    <div class="appt-header">
+      <div><strong>${x.patientName}</strong><span class="muted text-sm"> · ${x.date} · ${x.timeSlot}</span></div>
+      <span class="badge badge-${sb(x.status)}">${x.status}</span>
+    </div>
+    ${x.attachedRecords?.length?`<div class="appt-info">📎 ${x.attachedRecords.length} record(s) attached</div>`:''}
+    <div style="margin-top:10px;display:flex;gap:8px;">
+      <button class="btn btn-outline btn-xs" onclick="viewPatient('${x.patientId}')">👁️ Patient</button>
+      ${x.status!=='completed'&&x.status!=='cancelled'?`<button class="btn btn-success btn-xs" onclick="markDone2('${x.id}')">✅ Done</button>`:''}
+    </div>
+  </div>`).join('');
+}
+function markDone2(id){
+  const appts=getAppointments();const a=appts.find(x=>x.id===id);if(a){a.status='completed';saveAppointments(appts);}
+  const q=getQueue().filter(x=>x.appointmentId!==id);saveQueue(q);renderAppts();renderDashboard();showToast('Completed ✅','success');
+}
+
+function renderQueueMgmt(){
+  const queue=getQueue().filter(q=>q.doctorId===user.id&&q.status==='waiting').sort((a,b)=>a.position-b.position);
+  const el=document.getElementById('queue-mgmt');
+  if(!queue.length){el.innerHTML=`<div class="empty-state"><div class="empty-icon">🎯</div><h4>Queue is empty</h4></div>`;return;}
+  const cur=queue[0];
+  el.innerHTML=`
+    <div class="alert alert-info" style="margin-bottom:20px;">🩺 Currently: <strong>${cur.patientName}</strong></div>
+    <div class="grid-2">
+      <div class="card" style="text-align:center;">
+        <div class="muted text-sm" style="margin-bottom:4px;">Now Serving</div>
+        <div style="font-size:2rem;font-weight:800;color:var(--accent);">${cur.patientName}</div>
+        <div class="muted text-sm" style="margin:8px 0;">Position #${cur.position}</div>
+        <button class="btn btn-success mt-16 btn-full" onclick="callNext('${cur.appointmentId}')">✅ Done — Call Next</button>
+        <button class="btn btn-warning btn-sm mt-8 btn-full" onclick="showToast('Patients notified of delay ⏳','warning')">⏳ Doctor Delayed</button>
+      </div>
+      <div class="card">
+        <h4 style="margin-bottom:12px;">📋 Waiting (${queue.length})</h4>
+        ${queue.map(q=>`<div class="queue-item ${q.position===1?'current':''}">
+          <div class="queue-pos" style="${q.position===1?'background:var(--accent);color:#000':''}">${q.position}</div>
+          <div style="flex:1;"><div class="text-sm bold">${q.patientName}</div><div style="font-size:.72rem;color:var(--text-m);">Est. ${q.estimatedWait} min</div></div>
+          ${q.position===1?'<span class="badge badge-success">🩺 Now</span>':'<span class="badge badge-warning">⏳</span>'}
+        </div>`).join('')}
+      </div>
+    </div>`;
+}
+
+function callNext(apptId){
+  const appts=getAppointments();const a=appts.find(x=>x.id===apptId);if(a){a.status='completed';saveAppointments(appts);}
+  let q=getQueue();q=q.filter(x=>x.appointmentId!==apptId);
+  const rem=q.filter(x=>x.doctorId===user.id&&x.status==='waiting').sort((a,b)=>a.position-b.position);
+  rem.forEach((x,i)=>{x.position=i+1;x.estimatedWait=(i+1)*10;});saveQueue(q);
+  renderQueueMgmt();renderDashboard();showToast('Next patient called 📢','info');
+}
+
+function renderProfile(){
+  document.getElementById('profile-content').innerHTML=`
+    <div style="text-align:center;margin-bottom:24px;">
+      <div style="width:72px;height:72px;border-radius:20px;font-size:2rem;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#3ECFCF,#6C63FF);margin:0 auto 12px;">${user.name[0]}</div>
+      <h3>${user.name}</h3><p class="muted">${user.specialization}</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:0;">
+      ${[['📱 Phone',user.phone],['🏥 Hospital',user.hospitalName],['🩺 Specl.',user.specialization],['🆔 ID',user.id]].map(([l,v])=>`
+        <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);">
+          <span class="muted">${l}</span><strong>${v}</strong>
+        </div>`).join('')}
+    </div>
+    <div class="mt-16"><h4 style="font-size:.9rem;margin-bottom:8px;">⏰ Time Slots</h4>
+      <div class="time-slots">${(user.timeSlots||[]).map(s=>`<div class="time-slot selected" style="cursor:default">${s}</div>`).join('')}</div>
+    </div>`;
+}
+
+function showToast(msg,type='info'){
+  const icons={success:'✅',error:'❌',info:'ℹ️',warning:'⚠️'};
+  const t=document.createElement('div');t.className=`toast ${type}`;
+  t.innerHTML=`<span>${icons[type]}</span><span>${msg}</span>`;
+  document.getElementById('toast-container').appendChild(t);
+  requestAnimationFrame(()=>t.classList.add('show'));
+  setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),400);},3500);
+}
+
+document.getElementById('patient-modal').addEventListener('click',e=>{if(e.target.id==='patient-modal')closeModal();});
+renderDashboard();
+</script>
+</body>
+</html>

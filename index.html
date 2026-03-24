@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>DigiHealth — Smart Health Record System</title>
+  <meta name="description" content="Secure multi-role healthcare platform for patients, doctors, and hospitals."/>
+  <link rel="stylesheet" href="styles.css"/>
+  <style>
+    .hero-tagline {
+      font-size: .78rem; color: var(--text-s);
+      display: flex; align-items: center; gap: 6px;
+      justify-content: center; margin-top: 6px;
+    }
+    .hero-tagline span { color: var(--success); }
+    .login-footer {
+      text-align: center; margin-top: 24px;
+      font-size: .78rem; color: var(--text-s);
+    }
+    .demo-hint {
+      background: rgba(62,207,207,.08); border: 1px solid var(--border2);
+      border-radius: var(--radius-sm); padding: 12px 16px;
+      font-size: .8rem; color: var(--text-m); margin-bottom: 20px;
+    }
+    .demo-hint strong { color: var(--accent); }
+    .demo-phones { margin-top: 6px; display: flex; flex-direction: column; gap: 2px; }
+    .demo-phones span { font-family: monospace; opacity: .85; }
+    .particles { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+    .particle {
+      position: absolute; border-radius: 50%; opacity: .3;
+      animation: float linear infinite;
+    }
+  </style>
+</head>
+<body class="login-page">
+  <div class="particles" id="particles"></div>
+
+  <div class="login-box animate-fadeIn" style="z-index:2;">
+    <div class="login-logo">
+      <div class="logo-circle">🏥</div>
+      <h1>DigiHealth</h1>
+      <p>Smart Health Record & Queue System</p>
+      <div class="hero-tagline">
+        <span>● Live</span> Secure • Multi-Role • Real-Time
+      </div>
+    </div>
+
+    <!-- Role Selector -->
+    <div class="role-tabs" role="tablist">
+      <button class="role-tab active" id="tab-patient"  onclick="selectRole('patient')"  role="tab">🧑 Patient</button>
+      <button class="role-tab"        id="tab-doctor"   onclick="selectRole('doctor')"   role="tab">👨‍⚕️ Doctor</button>
+      <button class="role-tab"        id="tab-hospital" onclick="selectRole('hospital')" role="tab">🏥 Hospital</button>
+    </div>
+
+    <!-- Demo hint -->
+    <div class="demo-hint" id="demo-hint">
+      <strong>Demo credentials</strong>
+      <div class="demo-phones" id="demo-phones-list"></div>
+    </div>
+
+    <!-- Login Form -->
+    <form id="login-form" onsubmit="sendOTP(event)">
+      <div class="form-group">
+        <label for="login-name">Full Name</label>
+        <div class="input-group">
+          <span class="icon">👤</span>
+          <input type="text" id="login-name" placeholder="Enter your full name" required/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="login-phone">Phone Number</label>
+        <div class="input-group">
+          <span class="icon">📱</span>
+          <input type="tel" id="login-phone" placeholder="10-digit mobile number"
+                 maxlength="10" pattern="[0-9]{10}" required/>
+        </div>
+      </div>
+
+      <div class="otp-display" id="otp-display"></div>
+
+      <div id="otp-section" class="hidden">
+        <div class="form-group">
+          <label for="login-otp">Enter OTP</label>
+          <div class="input-group">
+            <span class="icon">🔑</span>
+            <input type="text" id="login-otp" placeholder="4-digit OTP" maxlength="4" pattern="[0-9]{4}"/>
+          </div>
+        </div>
+        <button type="button" class="btn btn-gradient btn-full" id="verify-btn" onclick="verifyOTP()">
+          ✅ Verify & Login
+        </button>
+        <div class="divider"><span>or</span></div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-full" id="send-otp-btn">
+        📲 Send OTP
+      </button>
+    </form>
+
+    <div class="login-footer">
+      🔒 Your data stays private and secure on this device
+    </div>
+  </div>
+
+  <div id="toast-container"></div>
+
+  <script src="data.js"></script>
+  <script>
+    // ── Particles ──────────────────────────────────────────
+    const pc = document.getElementById('particles');
+    for (let i = 0; i < 20; i++) {
+      const d = document.createElement('div');
+      const s = Math.random()*12+4;
+      d.className = 'particle';
+      d.style.cssText = `
+        width:${s}px;height:${s}px;
+        left:${Math.random()*100}%;
+        top:${Math.random()*100}%;
+        background:${Math.random()>.5?'#6C63FF':'#3ECFCF'};
+        animation-duration:${Math.random()*8+6}s;
+        animation-delay:${Math.random()*5}s;
+      `;
+      pc.appendChild(d);
+    }
+
+    // ── State ──────────────────────────────────────────────
+    let currentRole = 'patient';
+    let generatedOTP = null;
+    const DEMO_PHONES = {
+      patient:  ['9200000001 (Rahul Verma)', '9200000002 (Ananya Singh)'],
+      doctor:   ['9100000001 (Dr. Priya Sharma)', '9100000002 (Dr. Arjun Mehta)', '9100000003 (Dr. Sneha Patel)'],
+      hospital: ['9000000001 (City General Hospital)', '9000000002 (Apollo Wellness Center)'],
+    };
+
+    function selectRole(role) {
+      currentRole = role;
+      ['patient','doctor','hospital'].forEach(r => {
+        document.getElementById('tab-'+r).classList.toggle('active', r===role);
+      });
+      const dph = document.getElementById('demo-phones-list');
+      dph.innerHTML = DEMO_PHONES[role].map(p => `<span>📞 ${p}</span>`).join('');
+      document.getElementById('otp-section').classList.add('hidden');
+      document.getElementById('otp-display').style.display = 'none';
+      document.getElementById('send-otp-btn').classList.remove('hidden');
+      generatedOTP = null;
+    }
+
+    selectRole('patient');
+
+    // ── OTP Send ───────────────────────────────────────────
+    function sendOTP(e) {
+      e.preventDefault();
+      const name  = document.getElementById('login-name').value.trim();
+      const phone = document.getElementById('login-phone').value.trim();
+      if (!name || phone.length !== 10) { showToast('Please enter valid name & 10-digit phone','error'); return; }
+
+      generatedOTP = String(Math.floor(1000 + Math.random()*9000));
+      const otpD = document.getElementById('otp-display');
+      otpD.textContent = generatedOTP;
+      otpD.style.display = 'block';
+      otpD.style.animation = 'fadeIn .4s ease both';
+
+      document.getElementById('otp-section').classList.remove('hidden');
+      document.getElementById('send-otp-btn').classList.add('hidden');
+      document.getElementById('login-otp').focus();
+      showToast(`OTP sent to +91-${phone} 📲`, 'success');
+    }
+
+    // ── OTP Verify ──────────────────────────────────────────
+    function verifyOTP() {
+      const entered = document.getElementById('login-otp').value.trim();
+      if (entered !== generatedOTP) { showToast('Invalid OTP. Please try again.', 'error'); return; }
+
+      const name  = document.getElementById('login-name').value.trim();
+      const phone = document.getElementById('login-phone').value.trim();
+
+      let user = null;
+
+      if (currentRole === 'patient') {
+        let patients = getPatients();
+        let p = patients.find(x => x.phone === phone);
+        if (!p) {
+          p = { id: 'P'+Date.now(), name, phone, age: '', bloodGroup: '' };
+          patients.push(p); savePatients(patients);
+        }
+        user = { ...p, role: 'patient' };
+        setCurrentUser(user);
+        showToast('Welcome, ' + name + '! 👋', 'success');
+        setTimeout(() => window.location.href = 'patient.html', 700);
+
+      } else if (currentRole === 'doctor') {
+        const doctors = getDoctors();
+        const d = doctors.find(x => x.phone === phone);
+        if (!d) {
+          showToast('No hospital registration found. Please contact your hospital.', 'error');
+          return;
+        }
+        user = { ...d, role: 'doctor' };
+        setCurrentUser(user);
+        showToast('Welcome, Dr. ' + d.name + '! 👨‍⚕️', 'success');
+        setTimeout(() => window.location.href = 'doctor.html', 700);
+
+      } else {
+        const hospitals = getHospitals();
+        let h = hospitals.find(x => x.phone === phone);
+        if (!h) {
+          h = { id: 'H'+Date.now(), name, phone, address: '', specialties: [] };
+          hospitals.push(h); saveHospitals(hospitals);
+        }
+        user = { ...h, role: 'hospital' };
+        setCurrentUser(user);
+        showToast('Welcome, ' + name + '! 🏥', 'success');
+        setTimeout(() => window.location.href = 'hospital.html', 700);
+      }
+    }
+
+    // allow Enter key on OTP input
+    document.getElementById('login-otp')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') verifyOTP();
+    });
+
+    // ── Toast ──────────────────────────────────────────────
+    function showToast(msg, type='info') {
+      const icons = {success:'✅', error:'❌', info:'ℹ️', warning:'⚠️'};
+      const t = document.createElement('div');
+      t.className = `toast ${type}`;
+      t.innerHTML = `<span>${icons[type]||'💬'}</span><span>${msg}</span>`;
+      document.getElementById('toast-container').appendChild(t);
+      requestAnimationFrame(() => t.classList.add('show'));
+      setTimeout(() => { t.classList.remove('show'); setTimeout(()=>t.remove(), 400); }, 3500);
+    }
+
+    // Already logged in? Redirect.
+    const u = getCurrentUser();
+    if (u) {
+      if (u.role === 'patient')  window.location.href = 'patient.html';
+      if (u.role === 'doctor')   window.location.href = 'doctor.html';
+      if (u.role === 'hospital') window.location.href = 'hospital.html';
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>DigiHealth — Record Detail</title>
+  <meta name="description" content="Detailed view of a medical record with AI-generated insights."/>
+  <link rel="stylesheet" href="styles.css"/>
+  <style>
+    .detail-hero {
+      background: linear-gradient(135deg, rgba(108,99,255,.15) 0%, rgba(62,207,207,.08) 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      margin-bottom: 28px;
+      position: relative;
+      overflow: hidden;
+    }
+    .detail-hero::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%236C63FF' fill-opacity='0.04'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+      pointer-events: none;
+    }
+    .type-badge-large {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 18px; border-radius: 50px;
+      font-size: .85rem; font-weight: 700;
+      background: rgba(108,99,255,.2); color: var(--primary);
+      border: 1px solid rgba(108,99,255,.3);
+      margin-bottom: 12px;
+    }
+    .record-image-section {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+    .record-image-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .record-image-header h3 { font-size: .95rem; }
+    .image-container {
+      padding: 20px;
+      display: flex; align-items: center; justify-content: center;
+      min-height: 240px; background: var(--bg3);
+    }
+    .image-container img {
+      max-width: 100%; max-height: 480px;
+      border-radius: 8px; object-fit: contain;
+      box-shadow: 0 8px 32px rgba(0,0,0,.4);
+    }
+    .no-image-placeholder {
+      display: flex; flex-direction: column; align-items: center;
+      gap: 12px; color: var(--text-s); padding: 40px;
+    }
+    .no-image-placeholder .icon { font-size: 3rem; }
+    .ai-section {
+      background: linear-gradient(135deg, rgba(62,207,207,.08) 0%, rgba(108,99,255,.06) 100%);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    .ai-header {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 16px;
+    }
+    .ai-icon-badge {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #3ECFCF, #6C63FF);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+    }
+    .ai-text {
+      font-size: .92rem; line-height: 1.75;
+      color: var(--text-m);
+    }
+    .ai-generating {
+      display: flex; align-items: center; gap: 10px;
+      color: var(--accent); font-size: .88rem;
+    }
+    .dot-pulse { display: flex; gap: 4px; }
+    .dot-pulse span {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--accent); animation: pulse 1.2s ease-in-out infinite;
+    }
+    .dot-pulse span:nth-child(2) { animation-delay: .2s; }
+    .dot-pulse span:nth-child(3) { animation-delay: .4s; }
+    .meta-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+      margin-bottom: 24px;
+    }
+    .meta-item {
+      background: var(--card2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 14px 16px;
+    }
+    .meta-item .label { font-size: .72rem; color: var(--text-s); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
+    .meta-item .value { font-weight: 700; font-size: .95rem; }
+    .text-section {
+      background: var(--card2); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px;
+      margin-bottom: 24px;
+    }
+    .text-section h3 { font-size: .95rem; margin-bottom: 12px; }
+    .text-content {
+      font-size: .88rem; line-height: 1.8; color: var(--text-m);
+      background: var(--bg3); border-radius: 8px; padding: 14px;
+      white-space: pre-wrap;
+    }
+    .back-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      color: var(--text-m); font-size: .88rem;
+      padding: 8px 0; cursor: pointer; margin-bottom: 24px;
+      transition: color .25s;
+    }
+    .back-btn:hover { color: var(--primary); }
+    @media (max-width: 640px) {
+      .meta-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    /* ── AI Summary Sections ── */
+    .ai-summary-section {
+      margin-bottom: 16px;
+      border: 1px solid rgba(108,99,255,.18);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .ai-summary-section:last-child { margin-bottom: 0; }
+    .ai-section-label {
+      background: rgba(108,99,255,.12);
+      padding: 8px 14px;
+      font-size: .72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--primary);
+      border-bottom: 1px solid rgba(108,99,255,.15);
+    }
+    .ai-section-body {
+      padding: 12px 14px;
+      font-size: .88rem;
+      line-height: 1.75;
+      color: var(--text-m);
+    }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="logo">
+    <div class="logo-icon">🏥</div>
+    <span class="logo-text">DigiHealth</span>
+  </div>
+  <div class="nav-right">
+    <div class="user-pill">
+      <div class="user-avatar" id="nav-avatar">U</div>
+      <span id="nav-name">User</span>
+      <span class="badge badge-primary" id="nav-role">Patient</span>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="goBack()">← Back</button>
+  </div>
+</nav>
+
+<div class="container" style="max-width:900px;padding-top:32px;padding-bottom:48px;">
+
+  <!-- Back -->
+  <div class="back-btn" onclick="goBack()">← Back to Records</div>
+
+  <!-- Loading state -->
+  <div id="loading-state" class="empty-state">
+    <div class="empty-icon animate-pulse">⏳</div>
+    <h4>Loading record...</h4>
+  </div>
+
+  <!-- Main content (hidden until loaded) -->
+  <div id="record-content" class="hidden">
+
+    <!-- Hero -->
+    <div class="detail-hero">
+      <div class="type-badge-large" id="d-type-badge">📋 Lab Report</div>
+      <h1 id="d-title" style="font-size:1.6rem;margin-bottom:8px;">Record Title</h1>
+      <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+        <span style="font-size:.85rem;color:var(--text-m);">📅 <span id="d-date">—</span></span>
+        <span style="font-size:.85rem;color:var(--text-m);">👤 <span id="d-patient-name">—</span></span>
+        <span class="badge badge-success" id="d-status-badge">✅ Verified</span>
+      </div>
+    </div>
+
+    <!-- Metadata Grid -->
+    <div class="meta-grid">
+      <div class="meta-item">
+        <div class="label">Record ID</div>
+        <div class="value" id="d-id">—</div>
+      </div>
+      <div class="meta-item">
+        <div class="label">Record Type</div>
+        <div class="value" id="d-type">—</div>
+      </div>
+      <div class="meta-item">
+        <div class="label">Upload Date</div>
+        <div class="value" id="d-date2">—</div>
+      </div>
+    </div>
+
+    <!-- Medical Image -->
+    <div class="record-image-section">
+      <div class="record-image-header">
+        <h3>🩻 Medical Image / Document</h3>
+        <a id="download-link" href="#" download class="btn btn-ghost btn-xs" style="display:none;">⬇️ Download</a>
+      </div>
+      <div class="image-container" id="image-container">
+        <div class="no-image-placeholder">
+          <div class="icon">📄</div>
+          <p>No image uploaded for this record</p>
+          <p class="text-sm">Go to Upload Record to add an image</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Description -->
+    <div class="ai-section">
+      <div class="ai-header">
+        <div class="ai-icon-badge">🤖</div>
+        <div>
+          <div style="font-weight:700;font-size:.95rem;">AI Medical Insight</div>
+          <div style="font-size:.75rem;color:var(--text-s);">Generated by DigiHealth AI</div>
+        </div>
+        <button class="btn btn-outline btn-xs" style="margin-left:auto;" onclick="regenerateSummary()" id="regen-btn">🔄 Regenerate</button>
+      </div>
+      <div id="ai-output">
+        <div class="ai-generating">
+          <div class="dot-pulse">
+            <span></span><span></span><span></span>
+          </div>
+          <span>Generating AI summary…</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Extracted / Notes Text -->
+    <div class="text-section" id="notes-section">
+      <h3>📝 Extracted Text / Notes</h3>
+      <div class="text-content" id="d-text">No notes available.</div>
+    </div>
+
+    <!-- Action Bar -->
+    <div style="display:flex;gap:12px;flex-wrap:wrap;">
+      <button class="btn btn-gradient" onclick="regenerateSummary()">🤖 Re-analyze with AI</button>
+      <button class="btn btn-outline" onclick="shareRecord()">🔗 Share Record</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteThisRecord()">🗑️ Delete Record</button>
+    </div>
+
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="data.js"></script>
+<script>
+// ── Auth & Record Load ──────────────────────────────────────
+const user = getCurrentUser();
+if (!user) { window.location.href = 'index.html'; throw new Error(); }
+
+// Set nav
+document.getElementById('nav-name').textContent = user.name;
+document.getElementById('nav-avatar').textContent = user.name[0].toUpperCase();
+document.getElementById('nav-role').textContent = user.role.charAt(0).toUpperCase() + user.role.slice(1);
+
+// Parse record ID from URL
+const params  = new URLSearchParams(window.location.search);
+const recordId = params.get('id');
+const fromRole = params.get('from') || (user.role === 'doctor' ? 'doctor' : 'patient');
+
+if (!recordId) {
+  showToast('No record specified', 'error');
+  setTimeout(goBack, 1200);
+}
+
+// ── Load Record ─────────────────────────────────────────────
+let currentRecord = null;
+function loadRecord() {
+  const records = getRecords();
+  const r = records.find(x => x.id === recordId);
+  if (!r) {
+    document.getElementById('loading-state').innerHTML = `
+      <div class="empty-icon">❌</div>
+      <h4>Record not found</h4>
+      <p>This record may have been deleted</p>
+      <button class="btn btn-primary btn-sm mt-16" onclick="goBack()">← Go Back</button>`;
+    return;
+  }
+  currentRecord = r;
+
+  // Get patient name
+  const patients = getPatients();
+  const patient  = patients.find(p => p.id === r.patientId);
+  const patientName = patient ? patient.name : (user.role === 'patient' ? user.name : 'Unknown Patient');
+
+  // Fill hero
+  const typeIconMap = {'Lab Report':'🧪','Prescription':'💊','Imaging':'🩻','Discharge':'📄','Vaccination':'💉','Other':'📎'};
+  const icon = typeIconMap[r.type] || '📋';
+  document.getElementById('d-type-badge').textContent = icon + ' ' + (r.type || 'Record');
+  document.getElementById('d-title').textContent = r.title;
+  document.getElementById('d-date').textContent  = r.date;
+  document.getElementById('d-date2').textContent = r.date;
+  document.getElementById('d-patient-name').textContent = patientName;
+  document.getElementById('d-id').textContent   = r.id;
+  document.getElementById('d-type').textContent  = r.type || '—';
+
+  // Image
+  if (r.fileUrl) {
+    const imgCont = document.getElementById('image-container');
+    if (r.fileUrl.startsWith('data:image') || r.fileUrl.startsWith('blob:') || r.fileUrl.match(/\.(jpg|jpeg|png|gif|webp|bmp)$/i)) {
+      imgCont.innerHTML = `<img src="${r.fileUrl}" alt="${r.title}" id="rec-img"/>`;
+    } else {
+      imgCont.innerHTML = `
+        <div class="no-image-placeholder">
+          <div class="icon">📄</div>
+          <p style="font-weight:600;">${r.fileUrl.split('/').pop() || 'Document'}</p>
+          <p class="text-sm">Document file (PDF or other format)</p>
+        </div>`;
+    }
+    const dl = document.getElementById('download-link');
+    dl.href = r.fileUrl;
+    dl.style.display = 'inline-flex';
+    dl.download = r.title + '_' + r.date;
+  }
+
+  // Notes
+  if (r.extractedText) {
+    document.getElementById('d-text').textContent = r.extractedText;
+  } else {
+    document.getElementById('notes-section').style.display = 'none';
+  }
+
+  // Show content
+  document.getElementById('loading-state').classList.add('hidden');
+  document.getElementById('record-content').classList.remove('hidden');
+
+  // AI Summary — auto-generate if missing
+  if (r.summary) {
+    showAISummary(r.summary);
+  } else {
+    generateAISummary(r);
+  }
+}
+
+// ── AI Summary Engine ────────────────────────────────────────
+// Builds a full structured analysis from the COMPLETE record content — no truncation.
+
+function buildAISummary(record) {
+  const fullText = (record.extractedText || '').trim();
+  const title    = record.title || 'Untitled Record';
+  const type     = record.type  || 'Medical Record';
+  const date     = record.date  || '—';
+
+  // Parse lines from extracted text for detailed display
+  const lines = fullText ? fullText.split('\n').map(l => l.trim()).filter(Boolean) : [];
+
+  // Type-specific header context
+  const typeContext = {
+    'Lab Report':   { icon:'🧪', overview:`This laboratory report contains test results and pathology data for ${title}.`, recs: ['Compare with previous baseline values for trend analysis.', 'Consult your physician if any values fall outside the reference range.', 'Repeat tests may be needed for abnormal results.'] },
+    'Imaging':      { icon:'🩻', overview:`This imaging study (${title}) captures visual diagnostic data from ${date}.`, recs: ['A qualified radiologist should review this for final diagnosis.', 'Compare with prior imaging studies to track changes over time.', 'Clinical correlation is required before any treatment decision.'] },
+    'Prescription': { icon:'💊', overview:`This prescription document outlines the treatment plan and medication details for ${title}.`, recs: ['Take all medications exactly as prescribed — do not skip doses.', 'Report any adverse reactions or side effects to your doctor immediately.', 'Check for potential drug interactions with other current medications.'] },
+    'Discharge':    { icon:'📄', overview:`This discharge summary documents the hospital stay details and post-care instructions for ${title}.`, recs: ['Follow all post-discharge care instructions carefully.', 'Attend all scheduled follow-up appointments.', 'Contact your doctor if symptoms return or worsen after discharge.'] },
+    'Vaccination':  { icon:'💉', overview:`This immunization record confirms vaccine administration as documented in ${title}.`, recs: ['Monitor for any post-immunization reactions for 24–48 hours.', 'Note the next scheduled dose date if applicable.', 'Keep this record updated for future medical visits.'] },
+    'Other':        { icon:'📎', overview:`This medical document (${title}) has been processed and indexed for clinical reference.`, recs: ['Consult your healthcare provider for clinical interpretation.', 'Retain this document for your permanent health portfolio.'] },
+  };
+  const ctx = typeContext[type] || typeContext['Other'];
+
+  // Build structured summary object
+  const summaryObj = {
+    overview:    ctx.overview,
+    fullContent: fullText,
+    lines:       lines,
+    type:        type,
+    icon:        ctx.icon,
+    recs:        ctx.recs,
+    date:        date,
+    title:       title,
+  };
+  return summaryObj;
+}
+
+function generateAISummary(record) {
+  const aiOutput = document.getElementById('ai-output');
+  aiOutput.innerHTML = `
+    <div class="ai-generating">
+      <div class="dot-pulse"><span></span><span></span><span></span></div>
+      <span>Analyzing all record details with AI…</span>
+    </div>`;
+
+  setTimeout(() => {
+    const summaryObj = buildAISummary(record);
+    const summaryText = renderSummaryHTML(summaryObj);
+
+    // Save plain-text version for storage
+    const plainSummary = summaryObj.overview + (summaryObj.fullContent ? '\n\nFull Content:\n' + summaryObj.fullContent : '');
+    const records = getRecords();
+    const r = records.find(x => x.id === record.id);
+    if (r) { r.summary = plainSummary; saveRecords(records); currentRecord = r; }
+
+    showAISummary(summaryText);
+    showToast('AI analysis complete 🤖', 'success');
+  }, 1600);
+}
+
+function renderSummaryHTML(s) {
+  // Renders full structured HTML from the summary object
+  const hasContent = s.fullContent && s.fullContent.trim().length > 0;
+
+  let sectionsHTML = '';
+
+  // ── Section: Overview ──
+  sectionsHTML += `
+    <div class="ai-summary-section">
+      <div class="ai-section-label">📋 Overview</div>
+      <div class="ai-section-body">${s.overview}</div>
+    </div>`;
+
+  // ── Section: Full Report Content ──
+  if (hasContent) {
+    // Try to render as a table if it looks tabular (has : separators)
+    const colonLines = s.lines.filter(l => l.includes(':'));
+    if (colonLines.length >= 3 && colonLines.length === s.lines.length) {
+      // Table-style rendering
+      let tableRows = s.lines.map(line => {
+        const idx = line.indexOf(':');
+        const key = line.substring(0, idx).trim();
+        const val = line.substring(idx + 1).trim();
+        return `<tr>
+          <td style="padding:8px 12px;font-weight:600;color:var(--text);border-bottom:1px solid var(--border);white-space:nowrap;vertical-align:top;">${key}</td>
+          <td style="padding:8px 12px;color:var(--text-m);border-bottom:1px solid var(--border);">${val}</td>
+        </tr>`;
+      }).join('');
+      sectionsHTML += `
+        <div class="ai-summary-section">
+          <div class="ai-section-label">📊 Report Details</div>
+          <div class="ai-section-body" style="padding:0;">
+            <table style="width:100%;border-collapse:collapse;font-size:.88rem;">${tableRows}</table>
+          </div>
+        </div>`;
+    } else {
+      // Render as formatted lines
+      const lineItems = s.lines.map(line =>
+        `<div style="padding:6px 0;border-bottom:1px solid rgba(108,99,255,.1);font-size:.88rem;color:var(--text-m);line-height:1.6;">${line}</div>`
+      ).join('');
+      sectionsHTML += `
+        <div class="ai-summary-section">
+          <div class="ai-section-label">📄 Full Report Content</div>
+          <div class="ai-section-body">${lineItems || `<pre style="white-space:pre-wrap;font-size:.87rem;color:var(--text-m);line-height:1.7;">${s.fullContent}</pre>`}</div>
+        </div>`;
+    }
+  } else {
+    sectionsHTML += `
+      <div class="ai-summary-section">
+        <div class="ai-section-label">📄 Report Content</div>
+        <div class="ai-section-body" style="color:var(--text-s);font-style:italic;">No extracted text available. Upload a record with notes or extracted text to see full content analysis.</div>
+      </div>`;
+  }
+
+  // ── Section: AI Recommendations ──
+  const recItems = s.recs.map(r =>
+    `<div style="display:flex;gap:10px;align-items:flex-start;padding:6px 0;">
+       <span style="color:var(--success);flex-shrink:0;">✓</span>
+       <span style="font-size:.88rem;color:var(--text-m);">${r}</span>
+     </div>`
+  ).join('');
+  sectionsHTML += `
+    <div class="ai-summary-section">
+      <div class="ai-section-label">💡 Clinical Recommendations</div>
+      <div class="ai-section-body">${recItems}</div>
+    </div>`;
+
+  return sectionsHTML;
+}
+
+function showAISummary(htmlOrText) {
+  // Detect if it's already rendered HTML (from renderSummaryHTML) or plain text (from storage)
+  const isHTML = htmlOrText.includes('ai-summary-section') || htmlOrText.includes('<div');
+  let content;
+  if (isHTML) {
+    content = htmlOrText;
+  } else {
+    // Plain text stored — re-render from the current record
+    if (currentRecord) {
+      content = renderSummaryHTML(buildAISummary(currentRecord));
+    } else {
+      content = `<div class="ai-text" style="white-space:pre-wrap;">${htmlOrText}</div>`;
+    }
+  }
+  document.getElementById('ai-output').innerHTML = `
+    ${content}
+    <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);display:flex;align-items:center;gap:8px;font-size:.72rem;color:var(--text-s);">
+      <span>🤖 DigiHealth AI</span>
+      <span>•</span>
+      <span>For informational purposes only. Consult a qualified healthcare professional for medical advice.</span>
+    </div>`;
+}
+
+function regenerateSummary() {
+  if (!currentRecord) return;
+  currentRecord.summary = '';
+  const records = getRecords();
+  const r = records.find(x => x.id === currentRecord.id);
+  if (r) { r.summary = ''; saveRecords(records); }
+  generateAISummary(currentRecord);
+}
+
+// ── Share ───────────────────────────────────────────────────
+function shareRecord() {
+  const url = window.location.href;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(url);
+    showToast('Record link copied to clipboard 🔗', 'success');
+  } else {
+    showToast('Record ID: ' + recordId, 'info');
+  }
+}
+
+// ── Delete ──────────────────────────────────────────────────
+function deleteThisRecord() {
+  if (!confirm('Permanently delete this record? This cannot be undone.')) return;
+  let records = getRecords().filter(r => r.id !== recordId);
+  saveRecords(records);
+  showToast('Record deleted', 'warning');
+  setTimeout(goBack, 700);
+}
+
+// ── Navigation ──────────────────────────────────────────────
+function goBack() {
+  if (fromRole === 'doctor') {
+    window.location.href = 'doctor.html';
+  } else {
+    window.location.href = 'patient.html';
+  }
+}
+
+// ── Toast ───────────────────────────────────────────────────
+function showToast(msg, type='info') {
+  const icons = {success:'✅', error:'❌', info:'ℹ️', warning:'⚠️'};
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.innerHTML = `<span>${icons[type]||'💬'}</span><span>${msg}</span>`;
+  document.getElementById('toast-container').appendChild(t);
+  requestAnimationFrame(() => t.classList.add('show'));
+  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 400); }, 3500);
+}
+
+// ── Init ────────────────────────────────────────────────────
+loadRecord();
+</script>
+</body>
+</html>

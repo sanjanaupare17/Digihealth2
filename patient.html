@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>DigiHealth — Patient Dashboard</title>
+  <meta name="description" content="Patient dashboard for health records, appointments, and queue management."/>
+  <link rel="stylesheet" href="styles.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    .record-type-filter { display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px; }
+    .filter-chip { padding:5px 14px;border-radius:50px;border:1.5px solid var(--border);font-size:.78rem;cursor:pointer;transition:all .25s; color:var(--text-m); }
+    .filter-chip:hover,.filter-chip.active { border-color:var(--primary);background:rgba(108,99,255,.15);color:var(--primary); }
+    .upload-preview { background:var(--bg3);border-radius:8px;padding:10px 14px;font-size:.82rem;color:var(--accent);margin-top:8px;display:none; }
+    .appt-timeline { position:relative;padding-left:28px; }
+    .appt-timeline::before { content:'';position:absolute;left:8px;top:0;bottom:0;width:2px;background:var(--border); }
+    .timeline-dot { position:absolute;left:-28px;top:50%;transform:translateY(-50%);width:18px;height:18px;border-radius:50%;background:var(--primary);border:3px solid var(--bg); }
+    .appt-timeline .appt-card { position:relative;margin-bottom:14px; }
+    /* clickable record card */
+    .record-card { cursor:pointer; }
+    .record-card:hover { border-color:var(--primary); box-shadow:0 8px 28px rgba(108,99,255,.25); transform:translateY(-3px); }
+    .record-thumb { width:60px;height:60px;border-radius:8px;object-fit:cover;flex-shrink:0;border:1px solid var(--border); }
+    .record-thumb-placeholder { width:60px;height:60px;border-radius:8px;background:var(--bg3);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:1.6rem;flex-shrink:0; }
+    .search-result-count { font-size:.78rem;color:var(--text-s);margin-bottom:12px; }
+    .image-upload-preview { width:100%;max-height:200px;object-fit:contain;border-radius:8px;border:1px solid var(--border);margin-top:10px;display:none; }
+    .ai-generating-inline { display:flex;align-items:center;gap:8px;font-size:.82rem;color:var(--accent);padding:8px;background:rgba(62,207,207,.08);border-radius:6px;margin-top:8px; }
+  </style>
+</head>
+<body class="role-patient">
+
+<!-- Navbar -->
+<nav class="navbar">
+  <div class="logo">
+    <div class="logo-icon">🏥</div>
+    <span class="logo-text">DigiHealth</span>
+  </div>
+  <div class="nav-right">
+    <div class="user-pill">
+      <div class="user-avatar" id="nav-avatar">P</div>
+      <span id="nav-name">Patient</span>
+      <span class="badge badge-primary" style="margin-left:4px;">Patient</span>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="logout()">🚪 Logout</button>
+  </div>
+</nav>
+
+<div class="dashboard-layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-section">Overview</div>
+    <div class="nav-item active" onclick="showSection('dashboard')" id="nav-dashboard">
+      <span class="nav-icon">🏠</span> Dashboard
+    </div>
+    <div class="sidebar-section">Health</div>
+    <div class="nav-item" onclick="showSection('records')" id="nav-records">
+      <span class="nav-icon">📋</span> My Records
+    </div>
+    <div class="nav-item" onclick="showSection('upload')" id="nav-upload">
+      <span class="nav-icon">⬆️</span> Upload Record
+    </div>
+    <div class="sidebar-section">Appointments</div>
+    <div class="nav-item" onclick="showSection('appointments')" id="nav-appointments">
+      <span class="nav-icon">📅</span> Appointments
+    </div>
+    <div class="nav-item" onclick="showSection('book')" id="nav-book">
+      <span class="nav-icon">➕</span> Book Appointment
+    </div>
+    <div class="sidebar-section">Queue</div>
+    <div class="nav-item" onclick="showSection('queue')" id="nav-queue">
+      <span class="nav-icon">🎯</span> My Queue
+    </div>
+    <div class="sidebar-section">ID & QR</div>
+    <div class="nav-item" onclick="showSection('qr')" id="nav-qr">
+      <span class="nav-icon">📱</span> My QR Code
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main-content">
+
+    <!-- ╔══ DASHBOARD ══╗ -->
+    <div class="section-panel active" id="section-dashboard">
+      <div class="page-header">
+        <h2>👋 Welcome back, <span id="welcome-name">Patient</span></h2>
+        <p>Here's your health overview for today</p>
+      </div>
+      <div class="grid-4 mb-24" id="stats-grid"></div>
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-bottom:14px;font-size:1rem;">📅 Upcoming Appointment</h3>
+          <div id="upcoming-appt">
+            <p style="color:var(--text-s);font-size:.85rem;">No upcoming appointments.</p>
+          </div>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:14px;font-size:1rem;">📋 Recent Records</h3>
+          <div id="recent-records-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ╔══ MY RECORDS ══╗ -->
+    <div class="section-panel" id="section-records">
+      <div class="page-header flex-b">
+        <div>
+          <h2>📋 My Health Records</h2>
+          <p>All your medical documents in one place</p>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="showSection('upload')">⬆️ Upload New</button>
+      </div>
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="record-search" placeholder="Search by title, type, keyword or description..." oninput="renderRecords()"/>
+      </div>
+      <div id="search-result-count" class="search-result-count hidden"></div>
+      <div class="record-type-filter">
+        <div class="filter-chip active" data-type="all" onclick="setTypeFilter(this,'all')">All</div>
+        <div class="filter-chip" data-type="Lab Report" onclick="setTypeFilter(this,'Lab Report')">🧪 Lab Reports</div>
+        <div class="filter-chip" data-type="Prescription" onclick="setTypeFilter(this,'Prescription')">💊 Prescriptions</div>
+        <div class="filter-chip" data-type="Imaging" onclick="setTypeFilter(this,'Imaging')">🩻 Imaging</div>
+        <div class="filter-chip" data-type="Discharge" onclick="setTypeFilter(this,'Discharge')">📄 Discharge</div>
+        <div class="filter-chip" data-type="Vaccination" onclick="setTypeFilter(this,'Vaccination')">💉 Vaccination</div>
+        <div class="filter-chip" data-type="Other" onclick="setTypeFilter(this,'Other')">📎 Other</div>
+      </div>
+      <div id="records-grid" class="flex" style="flex-direction:column;gap:12px;"></div>
+    </div>
+
+    <!-- ╔══ UPLOAD ══╗ -->
+    <div class="section-panel" id="section-upload">
+      <div class="page-header">
+        <h2>⬆️ Upload Health Record</h2>
+        <p>Add a new document to your health portfolio</p>
+      </div>
+      <div class="card" style="max-width:560px;">
+        <form id="upload-form" onsubmit="uploadRecord(event)">
+          <div class="form-group">
+            <label>Record Title</label>
+            <input type="text" id="upload-title" placeholder="e.g. Blood Test Report - Jan 2025" required/>
+          </div>
+          <div class="form-row">
+            <div class="form-group" style="margin-bottom:0">
+              <label>Type</label>
+              <select id="upload-type" required>
+                <option value="">Select type</option>
+                <option>Lab Report</option>
+                <option>Prescription</option>
+                <option>Imaging</option>
+                <option>Discharge</option>
+                <option>Vaccination</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:0">
+              <label>Date</label>
+              <input type="date" id="upload-date" required/>
+            </div>
+          </div>
+          <div class="form-group mt-16">
+            <label>Upload File <span class="text-xs muted">(image preferred for AI analysis)</span></label>
+            <div class="file-drop" id="file-drop" onclick="document.getElementById('file-input').click()"
+                 ondragover="handleDragOver(event)" ondrop="handleDrop(event)">
+              <div class="upload-icon">📂</div>
+              <p>Click to browse or drag &amp; drop</p>
+              <p class="text-xs muted mt-8">JPG, PNG, PDF • Max 10MB</p>
+            </div>
+            <input type="file" id="file-input" accept=".pdf,.jpg,.jpeg,.png,.gif,.webp" class="hidden" onchange="handleFileSelect(event)"/>
+            <div class="upload-preview" id="upload-preview">📎 <span id="file-name"></span></div>
+            <img id="image-preview" class="image-upload-preview" alt="Preview"/>
+          </div>
+          <div class="form-group">
+            <label>Notes / Extracted Text</label>
+            <textarea id="upload-text" rows="3" placeholder="Paste lab report text, doctor notes, or any relevant information..."></textarea>
+          </div>
+          <div id="ai-status" class="ai-generating-inline hidden">
+            🤖 AI description will be generated automatically on upload
+          </div>
+          <button type="submit" class="btn btn-gradient btn-full">
+            ⬆️ Upload &amp; Analyze with AI
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ╔══ APPOINTMENTS ══╗ -->
+    <div class="section-panel" id="section-appointments">
+      <div class="page-header flex-b">
+        <div>
+          <h2>📅 My Appointments</h2>
+          <p>Track all your scheduled appointments</p>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="showSection('book')">➕ Book New</button>
+      </div>
+      <div id="appointments-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+    </div>
+
+    <!-- ╔══ BOOK APPOINTMENT ══╗ -->
+    <div class="section-panel" id="section-book">
+      <div class="page-header">
+        <h2>➕ Book Appointment</h2>
+        <p>Find a doctor and schedule a visit</p>
+      </div>
+      <div class="card" style="max-width:600px;">
+        <form id="book-form" onsubmit="bookAppointment(event)">
+          <div class="form-group">
+            <label>Select Hospital</label>
+            <select id="book-hospital" onchange="loadDoctors()" required>
+              <option value="">Choose a hospital...</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Select Doctor</label>
+            <select id="book-doctor" onchange="loadSlots()" required disabled>
+              <option value="">Choose a doctor...</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Date</label>
+            <input type="date" id="book-date" required/>
+          </div>
+          <div class="form-group">
+            <label>Select Time Slot</label>
+            <div class="time-slots" id="time-slots-container">
+              <p style="font-size:.82rem;color:var(--text-s);">Select a doctor first</p>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Attach Previous Records</label>
+            <div id="attach-records-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+          </div>
+          <button type="submit" class="btn btn-gradient btn-full">
+            🎉 Confirm Appointment
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ╔══ QUEUE ══╗ -->
+    <div class="section-panel" id="section-queue">
+      <div class="page-header">
+        <h2>🎯 My Queue Status</h2>
+        <p>Real-time queue position tracking</p>
+      </div>
+      <div id="queue-content"></div>
+    </div>
+
+    <!-- ╔══ QR CODE ══╗ -->
+    <div class="section-panel" id="section-qr">
+      <div class="page-header">
+        <h2>📱 My Health QR Code</h2>
+        <p>Share with doctors for instant record access</p>
+      </div>
+      <div class="card text-c" style="max-width:360px;">
+        <h3 style="margin-bottom:8px;" id="qr-patient-name">-</h3>
+        <p class="text-sm mb-16">Scan this QR to access health records</p>
+        <div class="qr-container" style="display:inline-block;margin:0 auto 16px;">
+          <div id="qr-code"></div>
+        </div>
+        <p class="text-xs muted" id="qr-patient-id"></p>
+        <div style="margin-top:16px;" class="flex gap-8" style="justify-content:center;">
+          <div class="badge badge-success">✅ Active</div>
+          <div class="badge badge-info">🔒 Encrypted</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="data.js"></script>
+<script>
+// ── Auth ───────────────────────────────────────────────────
+const user = requireLogin('patient');
+if (!user) throw new Error('redirect');
+
+document.getElementById('nav-name').textContent = user.name;
+document.getElementById('nav-avatar').textContent = user.name[0].toUpperCase();
+document.getElementById('welcome-name').textContent = user.name.split(' ')[0];
+
+// ── Logout ─────────────────────────────────────────────────
+function logout() {
+  clearCurrentUser();
+  showToast('Logged out successfully 👋', 'info');
+  setTimeout(() => window.location.href = 'index.html', 700);
+}
+
+// ── Navigation ─────────────────────────────────────────────
+function showSection(id) {
+  document.querySelectorAll('.section-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.sidebar .nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('section-'+id).classList.add('active');
+  document.getElementById('nav-'+id)?.classList.add('active');
+  // lazy-load section
+  if (id === 'dashboard')    renderDashboard();
+  if (id === 'records')      renderRecords();
+  if (id === 'appointments') renderAppointments();
+  if (id === 'book')         renderBookForm();
+  if (id === 'queue')        renderQueueSection();
+  if (id === 'qr')           renderQR();
+}
+
+// ── Type filter ────────────────────────────────────────────
+let activeType = 'all';
+function setTypeFilter(el, type) {
+  activeType = type;
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  renderRecords();
+}
+
+// ── Dashboard ──────────────────────────────────────────────
+function renderDashboard() {
+  const records = getRecords().filter(r => r.patientId === user.id);
+  const appts   = getAppointments().filter(a => a.patientId === user.id);
+  const queue   = getQueue().filter(q => q.patientId === user.id);
+
+  const stats = [
+    { label:'Total Records',   value: records.length, icon:'📋', color:'#6C63FF' },
+    { label:'Appointments',    value: appts.length,   icon:'📅', color:'#3ECFCF' },
+    { label:'Queue Position',  value: queue[0]?.position || '—', icon:'🎯', color:'#F59E0B' },
+    { label:'Health Score',    value: '92%',           icon:'💚', color:'#22C55E' },
+  ];
+  document.getElementById('stats-grid').innerHTML = stats.map(s => `
+    <div class="stat-card animate-fadeIn">
+      <div class="stat-icon" style="background:${s.color}22;color:${s.color}">${s.icon}</div>
+      <div class="stat-value" style="color:${s.color}">${s.value}</div>
+      <div class="stat-label">${s.label}</div>
+    </div>`).join('');
+
+  // Upcoming
+  const upcoming = appts.find(a => a.status !== 'completed');
+  document.getElementById('upcoming-appt').innerHTML = upcoming ? `
+    <div class="appt-card">
+      <div class="appt-header">
+        <strong>${upcoming.doctorName}</strong>
+        <span class="badge badge-${upcoming.status==='confirmed'?'success':'warning'}">${upcoming.status}</span>
+      </div>
+      <div class="appt-info">🏥 ${upcoming.hospitalName}</div>
+      <div class="appt-info">📅 ${upcoming.date} &nbsp;🕐 ${upcoming.timeSlot}</div>
+    </div>` : '<p style="color:var(--text-s);font-size:.85rem;">No upcoming appointments. <a href="#" onclick="showSection(\'book\')">Book one →</a></p>';
+
+  // Recent records
+  const recent = records.slice(-3).reverse();
+  document.getElementById('recent-records-list').innerHTML = recent.length ? recent.map(r => `
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+      <div style="font-size:1.2rem;">${typeIcon(r.type)}</div>
+      <div>
+        <div style="font-size:.88rem;font-weight:600;">${r.title}</div>
+        <div style="font-size:.75rem;color:var(--text-m);">${r.date}</div>
+      </div>
+      <span class="badge badge-primary" style="margin-left:auto;">${r.type}</span>
+    </div>`).join('') : '<p style="font-size:.85rem;color:var(--text-s);">No records yet.</p>';
+}
+
+// ── Records ────────────────────────────────────────────────
+function renderRecords() {
+  const q  = (document.getElementById('record-search').value || '').toLowerCase().trim();
+  let recs = getRecords().filter(r => r.patientId === user.id);
+  if (activeType !== 'all') recs = recs.filter(r => r.type === activeType);
+  if (q) recs = recs.filter(r =>
+    r.title.toLowerCase().includes(q) ||
+    r.type.toLowerCase().includes(q)  ||
+    r.date.includes(q) ||
+    (r.extractedText||'').toLowerCase().includes(q) ||
+    (r.summary||'').toLowerCase().includes(q)
+  );
+
+  // Search result count
+  const countEl = document.getElementById('search-result-count');
+  if (q) {
+    countEl.textContent = `🔍 ${recs.length} result${recs.length!==1?'s':''} for "${q}"`;
+    countEl.classList.remove('hidden');
+  } else {
+    countEl.classList.add('hidden');
+  }
+
+  const grid = document.getElementById('records-grid');
+  if (!recs.length) {
+    grid.innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div>
+      <h4>${q ? 'No records match your search' : 'No records found'}</h4>
+      <p>${q ? 'Try different keywords or clear the search' : 'Upload your first health record to get started'}</p>
+      ${q ? '<button class="btn btn-ghost btn-sm mt-16" onclick="document.getElementById(\'record-search\').value=\'\';renderRecords()">✕ Clear Search</button>' : ''}
+      </div>`;
+    return;
+  }
+
+  grid.innerHTML = recs.sort((a,b)=>b.date.localeCompare(a.date)).map(r => {
+    const thumbHtml = r.fileUrl && (r.fileUrl.startsWith('data:image') || r.fileUrl.match(/\.(jpg|jpeg|png|gif|webp)$/i))
+      ? `<img src="${r.fileUrl}" class="record-thumb" alt="${r.title}" onerror="this.style.display='none'"/>`
+      : `<div class="record-thumb-placeholder">${typeIcon(r.type)}</div>`;
+    const summaryPreview = r.summary
+      ? `<div class="record-summary" style="display:block;">${r.summary.substring(0,100)}…</div>`
+      : '';
+    return `
+    <div class="record-card animate-fadeIn" id="rec-${r.id}" onclick="viewRecord('${r.id}')">
+      <div class="record-header">
+        <div style="display:flex;align-items:flex-start;gap:12px;flex:1;">
+          ${thumbHtml}
+          <div style="flex:1;">
+            <div class="record-title">${r.title}</div>
+            <div class="record-meta">📅 ${r.date} &nbsp;•&nbsp; <span class="badge badge-primary">${r.type}</span></div>
+            ${r.extractedText ? `<div class="record-excerpt" style="margin-top:6px;">${highlight(r.extractedText.substring(0,100), q)}…</div>` : ''}
+            ${summaryPreview}
+          </div>
+        </div>
+        <button class="btn btn-danger btn-xs" onclick="event.stopPropagation();deleteRecord('${r.id}')">🗑️</button>
+      </div>
+      <div class="record-actions" style="margin-top:10px;">
+        <button class="btn btn-outline btn-xs" onclick="event.stopPropagation();quickSummarize('${r.id}')">🤖 AI Summarize</button>
+        <button class="btn btn-ghost btn-xs" onclick="viewRecord('${r.id}')">👁️ View Detail →</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// Navigate to record detail page
+function viewRecord(id) {
+  window.location.href = `record-detail.html?id=${id}&from=patient`;
+}
+
+// Highlight search matches
+function highlight(text, q) {
+  if (!q) return text;
+  const re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + ')', 'gi');
+  return text.replace(re, '<mark style="background:rgba(108,99,255,.3);color:var(--primary);border-radius:3px;padding:0 2px;">$1</mark>');
+}
+
+function typeIcon(t) {
+  const m = {'Lab Report':'🧪','Prescription':'💊','Imaging':'🩻','Discharge':'📄','Vaccination':'💉','Other':'📎'};
+  return m[t] || '📋';
+}
+
+// Shared full-summary builder — stores the COMPLETE content, no truncation
+function buildFullSummary(r) {
+  const fullText = (r.extractedText || '').trim();
+  const typeCtx = {
+    'Lab Report':   'This laboratory report contains test results and pathology data.',
+    'Imaging':      'This imaging study captures visual diagnostic information.',
+    'Prescription': 'This prescription outlines the treatment plan and medication details.',
+    'Discharge':    'This discharge summary documents the hospital stay and post-care instructions.',
+    'Vaccination':  'This immunization record confirms vaccine administration.',
+    'Other':        'This medical document has been indexed for clinical reference.',
+  };
+  const overview = (typeCtx[r.type] || 'Medical record stored.') + ' Record: ' + r.title + '. Date: ' + r.date + '.';
+  return fullText ? overview + '\n\nFull Content:\n' + fullText : overview;
+}
+
+function quickSummarize(id) {
+  const recs = getRecords();
+  const r = recs.find(x => x.id === id);
+  if (!r) return;
+  r.summary = buildFullSummary(r);
+  saveRecords(recs);
+  renderRecords();
+  showToast('🤖 AI analysis ready — tap "View Detail" to see full report', 'success');
+  // Navigate directly to detail page so user sees the full structured view
+  setTimeout(() => viewRecord(id), 900);
+}
+
+function deleteRecord(id) {
+  if (!confirm('Delete this record? This cannot be undone.')) return;
+  let recs = getRecords().filter(r => r.id !== id);
+  saveRecords(recs);
+  renderRecords();
+  showToast('Record deleted', 'warning');
+}
+
+// ── Upload ─────────────────────────────────────────────────
+let selectedFile = null;
+let selectedFileBase64 = '';
+
+function handleDragOver(e) { e.preventDefault(); document.getElementById('file-drop').classList.add('dragover'); }
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('file-drop').classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) previewFile(file);
+}
+function handleFileSelect(e) { if (e.target.files[0]) previewFile(e.target.files[0]); }
+
+function previewFile(file) {
+  selectedFile = file;
+  document.getElementById('file-name').textContent = file.name + ' (' + (file.size/1024).toFixed(1) + ' KB)';
+  document.getElementById('upload-preview').style.display = 'block';
+  document.getElementById('ai-status').classList.remove('hidden');
+
+  // Read file as base64 for persistent storage
+  const reader = new FileReader();
+  reader.onload = e => {
+    selectedFileBase64 = e.target.result;
+    // Show image preview if it's an image
+    if (file.type.startsWith('image/')) {
+      const img = document.getElementById('image-preview');
+      img.src = selectedFileBase64;
+      img.style.display = 'block';
+    }
+  };
+  reader.readAsDataURL(file);
+  showToast('File selected: ' + file.name, 'info');
+}
+
+function uploadRecord(e) {
+  e.preventDefault();
+  const title = document.getElementById('upload-title').value.trim();
+  const type  = document.getElementById('upload-type').value;
+  const date  = document.getElementById('upload-date').value;
+  const text  = document.getElementById('upload-text').value.trim();
+
+  const newRec = {
+    id: 'R'+Date.now(),
+    patientId: user.id,
+    title, type, date,
+    fileUrl: selectedFileBase64 || '',
+    extractedText: text,
+    summary: ''
+  };
+
+  // Generate AI summary using the FULL text — no truncation
+  newRec.summary = buildFullSummary(newRec);
+
+  const recs = getRecords();
+  recs.push(newRec);
+  saveRecords(recs);
+
+  // Reset form
+  document.getElementById('upload-form').reset();
+  selectedFile = null;
+  selectedFileBase64 = '';
+  document.getElementById('upload-preview').style.display = 'none';
+  document.getElementById('image-preview').style.display = 'none';
+  document.getElementById('ai-status').classList.add('hidden');
+
+  showToast('Record uploaded ✅ + AI description generated 🤖', 'success');
+  setTimeout(() => showSection('records'), 600);
+}
+
+// ── Appointments ───────────────────────────────────────────
+function renderAppointments() {
+  const appts = getAppointments()
+    .filter(a => a.patientId === user.id)
+    .sort((a,b) => b.date.localeCompare(a.date));
+  const el = document.getElementById('appointments-list');
+  if (!appts.length) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">📅</div>
+      <h4>No appointments yet</h4>
+      <p>Book your first appointment with a doctor</p>
+      <button class="btn btn-primary btn-sm mt-16" onclick="showSection('book')">➕ Book Now</button></div>`;
+    return;
+  }
+  el.innerHTML = appts.map(a => `
+    <div class="appt-card animate-fadeIn">
+      <div class="appt-header">
+        <div>
+          <strong>${a.doctorName}</strong>
+          <span class="muted text-sm"> · ${a.hospitalName}</span>
+        </div>
+        <span class="badge badge-${statusBadge(a.status)}">${a.status}</span>
+      </div>
+      <div class="appt-info">📅 ${a.date} &nbsp;🕐 ${a.timeSlot}</div>
+      ${a.attachedRecords?.length ? `<div class="appt-info">📎 ${a.attachedRecords.length} record(s) attached</div>` : ''}
+      <div style="margin-top:10px;display:flex;gap:8px;">
+        ${a.status==='pending'||a.status==='confirmed'
+          ? `<button class="btn btn-danger btn-xs" onclick="cancelAppt('${a.id}')">❌ Cancel</button>` : ''}
+        <button class="btn btn-ghost btn-xs" onclick="checkQueue('${a.id}')">🎯 Check Queue</button>
+      </div>
+    </div>`).join('');
+}
+
+function statusBadge(s) {
+  return {pending:'warning',confirmed:'success',completed:'info',cancelled:'danger'}[s] || 'info';
+}
+function cancelAppt(id) {
+  const appts = getAppointments();
+  const a = appts.find(x => x.id === id);
+  if (a) { a.status = 'cancelled'; saveAppointments(appts); }
+  renderAppointments();
+  showToast('Appointment cancelled', 'warning');
+}
+function checkQueue(apptId) { showSection('queue'); }
+
+// ── Book Form ──────────────────────────────────────────────
+let selectedSlot = '';
+function renderBookForm() {
+  const hospitals = getHospitals();
+  const hSelect = document.getElementById('book-hospital');
+  hSelect.innerHTML = '<option value="">Choose a hospital...</option>' +
+    hospitals.map(h => `<option value="${h.id}">${h.name}</option>`).join('');
+  document.getElementById('book-date').value = new Date().toISOString().split('T')[0];
+  renderAttachList();
+}
+
+function loadDoctors() {
+  const hId = document.getElementById('book-hospital').value;
+  const doctors = getDoctors().filter(d => d.hospitalId === hId);
+  const dSelect = document.getElementById('book-doctor');
+  dSelect.disabled = false;
+  dSelect.innerHTML = '<option value="">Choose a doctor...</option>' +
+    doctors.map(d => `<option value="${d.id}">${d.name} — ${d.specialization}</option>`).join('');
+  document.getElementById('time-slots-container').innerHTML =
+    '<p style="font-size:.82rem;color:var(--text-s);">Select a doctor first</p>';
+  selectedSlot = '';
+}
+
+function loadSlots() {
+  const dId = document.getElementById('book-doctor').value;
+  const doc = getDoctors().find(d => d.id === dId);
+  if (!doc) return;
+  const container = document.getElementById('time-slots-container');
+  container.innerHTML = doc.timeSlots.map(s => `
+    <div class="time-slot" onclick="selectSlot(this,'${s}')">${s}</div>`).join('');
+  selectedSlot = '';
+}
+
+function selectSlot(el, slot) {
+  document.querySelectorAll('.time-slot').forEach(t => t.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedSlot = slot;
+}
+
+function renderAttachList() {
+  const recs = getRecords().filter(r => r.patientId === user.id);
+  const el = document.getElementById('attach-records-list');
+  el.innerHTML = recs.length ? recs.map(r => `
+    <label class="checkbox-item" id="chk-${r.id}">
+      <input type="checkbox" id="rec-chk-${r.id}" value="${r.id}"/>
+      ${typeIcon(r.type)} ${r.title} <span class="muted text-xs">(${r.date})</span>
+    </label>`).join('') : '<p style="font-size:.82rem;color:var(--text-s);">No records to attach</p>';
+  el.querySelectorAll('.checkbox-item').forEach(item => {
+    item.querySelector('input').addEventListener('change', function() {
+      item.classList.toggle('checked', this.checked);
+    });
+  });
+}
+
+function bookAppointment(e) {
+  e.preventDefault();
+  const hId    = document.getElementById('book-hospital').value;
+  const dId    = document.getElementById('book-doctor').value;
+  const date   = document.getElementById('book-date').value;
+  if (!selectedSlot) { showToast('Please select a time slot', 'warning'); return; }
+
+  const hospital = getHospitals().find(h => h.id === hId);
+  const doctor   = getDoctors().find(d => d.id === dId);
+  const attached = [...document.querySelectorAll('#attach-records-list input:checked')]
+    .map(i => i.value);
+
+  const appts = getAppointments();
+  const newId = 'A'+Date.now();
+  appts.push({
+    id: newId,
+    patientId:   user.id,
+    patientName: user.name,
+    doctorId:    dId,
+    doctorName:  doctor.name,
+    hospitalId:  hId,
+    hospitalName:hospital.name,
+    timeSlot:   selectedSlot,
+    date,
+    status:     'confirmed',
+    attachedRecords: attached
+  });
+  saveAppointments(appts);
+
+  // Add to queue
+  const queue = getQueue();
+  const pos = queue.filter(q => q.doctorId === dId && q.status === 'waiting').length + 1;
+  queue.push({
+    appointmentId: newId,
+    patientId:   user.id,
+    patientName: user.name,
+    doctorId:    dId,
+    position:    pos,
+    status:     'waiting',
+    estimatedWait: pos * 10
+  });
+  saveQueue(queue);
+
+  showToast('Appointment booked 🎉', 'success');
+  setTimeout(() => showSection('appointments'), 600);
+}
+
+// ── Queue ──────────────────────────────────────────────────
+let queueInterval = null;
+function renderQueueSection() {
+  const queue = getQueue();
+  const myQ = queue.find(q => q.patientId === user.id && q.status === 'waiting');
+  const content = document.getElementById('queue-content');
+
+  if (!myQ) {
+    const hist = getAppointments().filter(a => a.patientId === user.id && a.status === 'completed');
+    content.innerHTML = `<div class="empty-state">
+      <div class="empty-icon animate-float">🎯</div>
+      <h4>No active queue</h4>
+      <p>Book an appointment to get in the queue</p>
+      <button class="btn btn-primary btn-sm mt-16" onclick="showSection('book')">➕ Book Appointment</button>
+    </div>`;
+    return;
+  }
+
+  const allInDoc = queue.filter(q => q.doctorId === myQ.doctorId && q.status === 'waiting')
+                        .sort((a,b) => a.position - b.position);
+  const total = allInDoc.length;
+  const fill  = Math.max(5, Math.round((1 - (myQ.position-1)/Math.max(total,1)) * 100));
+  const alertMsg = myQ.position === 1 ? '🔔 Almost your turn!' :
+                   myQ.position <= 3 ? '⏳ You\'re next soon!' : '';
+
+  content.innerHTML = `
+    <div class="queue-card animate-fadeIn">
+      ${alertMsg ? `<div class="alert alert-success" style="margin-bottom:16px;">${alertMsg}</div>` : ''}
+      <div class="queue-number" id="q-number">${myQ.position}</div>
+      <div class="queue-label">Your queue position</div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="q-progress" style="width:${fill}%"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:.8rem;color:var(--text-m);margin-top:4px;">
+        <span>⏱️ Est. wait: <strong>${myQ.estimatedWait} min</strong></span>
+        <span>👥 ${total} patient(s) ahead + you</span>
+      </div>
+      <div class="queue-patients-list">
+        <p style="font-size:.82rem;font-weight:600;margin-bottom:8px;">Queue List</p>
+        ${allInDoc.slice(0,6).map(q => `
+          <div class="queue-item ${q.patientId===user.id?'current':''}">
+            <div class="queue-pos" style="${q.patientId===user.id?'background:var(--primary);color:#fff':''}">${q.position}</div>
+            <span style="font-size:.85rem;">${q.patientId===user.id?'<strong>You →</strong>':q.patientName}</span>
+            ${q.position===1?'<span class="badge badge-success" style="margin-left:auto;">🩺 Current</span>':''}
+          </div>`).join('')}
+      </div>
+    </div>`;
+
+  // simulate queue movement
+  if (queueInterval) clearInterval(queueInterval);
+  queueInterval = setInterval(() => {
+    const q2 = getQueue();
+    const me = q2.find(x => x.patientId === user.id && x.status === 'waiting');
+    if (!me) { clearInterval(queueInterval); return; }
+    const allW = q2.filter(x => x.doctorId === me.doctorId && x.status === 'waiting');
+    const first = allW.sort((a,b)=>a.position-b.position)[0];
+    if (first && first.patientId !== user.id) {
+      first.status = 'done';
+      allW.filter(x=>x.status!=='done').forEach((x,i) => { x.position = i+1; x.estimatedWait = (i+1)*10; });
+      saveQueue(q2);
+      renderQueueSection();
+      showToast('2 patients completed 🏃 Queue updated', 'info');
+    }
+  }, 15000);
+}
+
+// ── QR Code ────────────────────────────────────────────────
+function renderQR() {
+  document.getElementById('qr-patient-name').textContent = user.name;
+  document.getElementById('qr-patient-id').textContent   = 'Patient ID: ' + user.id;
+  const qrEl = document.getElementById('qr-code');
+  qrEl.innerHTML = '';
+  try {
+    new QRCode(qrEl, {
+      text: JSON.stringify({ patientId: user.id, name: user.name, phone: user.phone }),
+      width: 180, height: 180,
+      colorDark: '#6C63FF', colorLight: '#ffffff',
+    });
+  } catch(e) {
+    qrEl.innerHTML = '<p style="padding:20px;color:#6C63FF;font-weight:700;">QR: ' + user.id + '</p>';
+  }
+}
+
+// ── Toast ──────────────────────────────────────────────────
+function showToast(msg, type='info') {
+  const icons = {success:'✅',error:'❌',info:'ℹ️',warning:'⚠️'};
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.innerHTML = `<span>${icons[type]||'💬'}</span><span>${msg}</span>`;
+  document.getElementById('toast-container').appendChild(t);
+  requestAnimationFrame(() => t.classList.add('show'));
+  setTimeout(() => { t.classList.remove('show'); setTimeout(()=>t.remove(),400); }, 3500);
+}
+
+// ── Init ───────────────────────────────────────────────────
+renderDashboard();
+</script>
+</body>
+</html>
